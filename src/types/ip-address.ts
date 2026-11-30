@@ -4,7 +4,7 @@ export type AssetSummary = {
     id: string;
     type: string;
     patrimony: string | null;
-    computer?: { hostname: string | null; username: string };
+    computer?: { hostname: string | null; username: string | null };
     printer?: { model: string; hostname: string | null };
     camera?: { model: string; mac: string | null };
     phone?: { model: string | null; phoneNumber: string };

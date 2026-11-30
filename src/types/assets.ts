@@ -21,7 +21,7 @@ export type OptionItem = {
 export interface ComputerDetails {
     id?: string;
     hostname?: string | null;
-    username: string;
+    username: string | null;
     memory?: string | null;
     mac?: string | null;
     anydesk?: string | null; // 👈 Adicionado AnyDesk

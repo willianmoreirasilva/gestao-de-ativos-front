@@ -111,7 +111,7 @@ export async function createComputerAssetAction(
 
             computer: {
                 hostname: formData.hostname.trim(),
-                username: sanitizeNullable(formData.username) ?? "",
+                username: sanitizeNullable(formData.username),
                 mac: sanitizeNullable(formData.mac),
                 anydesk: sanitizeNullable(formData.anydesk),
                 processorId: sanitizeNullable(formData.processorId),

@@ -677,6 +677,12 @@ Os caminhos e as linhas foram conferidos no código na data da revisão.
 > **Verificação:** `location-floor.test.ts` (cada caso) e `location-floor-display.test.tsx` (as duas telas renderizadas; falha com o código antigo). **Não testado** no navegador.
 > **Decidido (28/11/2026):** o campo continua como texto livre no cadastro, sem select. A padronização fica só na exibição, pela `formatFloor`.
 
+### B8. Usuário do computador obrigatório na edição ✅ corrigido (30/11/2026)
+> **Problema:** há computadores sem um usuário específico, mas a edição não salvava com o campo vazio. A obrigatoriedade estava em três lugares: (1) front, `system-specs-edit-modal.tsx`: `min(1, "Usuário é obrigatório")` e, mesmo sem ela, o vazio virava o texto `"Utilizador Padrão"`; (2) back, `updateComputerSpecs`: `data.username ?? undefined` ignorava o `null`, então o usuário antigo nunca era apagado; (3) banco: `Computer.username` era NOT NULL (o cadastro gravava `''`). A validação do back (`computerData`) e a do cadastro no front já aceitavam vazio.
+> **Resolvido:** back (PR para a `dev`): migration `20261130000000_computer_username_optional` (`DROP NOT NULL` e `''` → `NULL`); cadastro grava `NULL`; edição com vazio ou `null` apaga, campo ausente mantém. Front: campo opcional no modal e sem `*` no cadastro, envia `null` quando vazio; lista e detalhe mostram `—` (antes "Padrão" e "Não Vinculado"); tipos com `username: string | null`. Relatórios não exibem o campo (só filtram por ele).
+> **Verificação:** back `computer-username.int.test.ts` (cadastro e edição com e sem usuário gravam `NULL` ou o texto; campo ausente mantém; lista, busca e relatório funcionam); migration testada no banco de testes sobre o schema antigo com linhas `''` e com `migrate deploy` do zero. Front `computer-username-optional.test.tsx` (modal envia `null` ou o texto; lista e detalhe mostram `—`). Os dois falham com o código antigo. **Não testado** no navegador.
+> **Deploy:** `prisma migrate deploy` antes de subir o back novo.
+
 ---
 
 ## Dúvidas registradas

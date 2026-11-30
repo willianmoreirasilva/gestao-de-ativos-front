@@ -101,7 +101,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                         <FormItem>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <User size={14} className="text-zinc-400" />
-                                Usuário / Operador *
+                                Usuário / Operador
                             </FormLabel>
                             <FormControl>
                                 <Input
