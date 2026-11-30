@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect } from "react";
 
 import { upsertLocationAction } from "@/actions/locations";
+import { FloorSelect } from "@/components/infra/locations/floor-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,11 +123,10 @@ export const LocationForm = ({ location, onSuccess, onCancel }: Props) => {
                             >
                                 Andar
                             </Label>
-                            <Input
+                            <FloorSelect
                                 id="floor"
                                 name="floor"
-                                placeholder="Ex: 2"
-                                defaultValue={location?.floor || ""}
+                                defaultValue={location?.floor}
                                 disabled={isPending}
                             />
                         </div>

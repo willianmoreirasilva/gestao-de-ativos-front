@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatFloor } from "./location-floor";
+import {
+    FLOOR_OPTIONS,
+    floorOptionValue,
+    formatFloor,
+    isBlankLocationValue,
+} from "./location-floor";
 
 describe("formatFloor", () => {
     it.each([
@@ -65,4 +70,51 @@ describe("formatFloor", () => {
             expect(formatFloor(input)).toBe(input);
         },
     );
+});
+
+describe("FLOOR_OPTIONS", () => {
+    it("Subsolo, Térreo, 1º a 10º Andar e Último andar, nessa ordem", () => {
+        expect(FLOOR_OPTIONS.map((o) => o.label)).toEqual([
+            "Subsolo",
+            "Térreo",
+            ...Array.from({ length: 10 }, (_, i) => `${i + 1}º Andar`),
+            "Último andar",
+        ]);
+    });
+
+    it("o valor gravado de cada opção é exibido como o próprio rótulo", () => {
+        for (const option of FLOOR_OPTIONS) {
+            expect(formatFloor(option.value)).toBe(option.label);
+        }
+    });
+});
+
+describe("floorOptionValue", () => {
+    it.each([
+        ["2", "2"],
+        ["3º andar", "3"],
+        ["10", "10"],
+        ["terreo", "Térreo"],
+        ["SUBSOLO", "Subsolo"],
+        ["ultimo", "Último andar"],
+    ])("valor gravado %j → opção %j", (input, expected) => {
+        expect(floorOptionValue(input)).toBe(expected);
+    });
+
+    it.each([null, undefined, "", "N/A", "11", "Mezanino", "2 ANDAR2"])(
+        "sem opção correspondente: %j",
+        (input) => {
+            expect(floorOptionValue(input)).toBeNull();
+        },
+    );
+});
+
+describe("isBlankLocationValue", () => {
+    it.each([null, undefined, "", "  ", "N/A", "n/a"])("%j é vazio", (v) => {
+        expect(isBlankLocationValue(v)).toBe(true);
+    });
+
+    it.each(["Bloco A", "NA"])("%j não é vazio", (v) => {
+        expect(isBlankLocationValue(v)).toBe(false);
+    });
 });
