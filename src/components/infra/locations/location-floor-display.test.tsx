@@ -62,4 +62,34 @@ describe("exibição do andar nas telas", () => {
 
         expect(screen.queryByText(/N\/A/)).toBeNull();
     });
+
+    it.each([null, "", "N/A", "n/a"])(
+        "card de alocação: prédio %j não aparece",
+        (building) => {
+            render(
+                <AssetAllocationCard
+                    assetId="a1"
+                    location={{ id: "1", name: "Sede", building, floor: "2" }}
+                    options={{ departments: [], locations: [] }}
+                    readOnly
+                />,
+            );
+
+            expect(screen.queryByText(/Prédio:/)).toBeNull();
+            expect(screen.getByText("2º Andar")).toBeTruthy();
+        },
+    );
+
+    it("card de alocação: prédio preenchido aparece", () => {
+        render(
+            <AssetAllocationCard
+                assetId="a1"
+                location={{ id: "1", name: "Sede", building: "Bloco A" }}
+                options={{ departments: [], locations: [] }}
+                readOnly
+            />,
+        );
+
+        expect(screen.getByText("Prédio: Bloco A")).toBeTruthy();
+    });
 });

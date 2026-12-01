@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { formatFloor } from "@/lib/location-floor";
+import { formatFloor, isBlankLocationValue } from "@/lib/location-floor";
 import { OptionItem } from "@/types/assets";
 
 interface AssetAllocationCardProps {
@@ -39,9 +39,12 @@ export function AssetAllocationCard({
     readOnly = false,
 }: AssetAllocationCardProps) {
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const buildingLabel = isBlankLocationValue(location?.building)
+        ? null
+        : location!.building;
     const floorLabel = formatFloor(location?.floor);
     const hasSubLocation =
-        location && (location.building || floorLabel || location.room);
+        location && (buildingLabel || floorLabel || location.room);
 
     return (
         <TooltipProvider delayDuration={200}>
@@ -119,12 +122,12 @@ export function AssetAllocationCard({
 
                             {hasSubLocation && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                                    {location.building && (
+                                    {buildingLabel && (
                                         <Badge
                                             variant="secondary"
                                             className="text-[10px] font-medium px-1.5 py-0 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-none"
                                         >
-                                            Prédio: {location.building}
+                                            Prédio: {buildingLabel}
                                         </Badge>
                                     )}
                                     {floorLabel && (
