@@ -130,9 +130,15 @@ export function ComputerRowItem({ asset }: ComputerRowItemProps) {
                 {/* Usuário Responsável + AnyDesk (Compacto) */}
                 <TableCell className="py-3.5 hidden md:table-cell">
                     <div className="flex flex-col items-start gap-1">
-                        <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                            {asset.computer?.username || "Padrão"}
-                        </span>
+                        {asset.computer?.username ? (
+                            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                                {asset.computer.username}
+                            </span>
+                        ) : (
+                            <span className="text-sm text-muted-foreground/50">
+                                —
+                            </span>
+                        )}
 
                         {anyDeskCode ? (
                             <Tooltip>

@@ -66,7 +66,13 @@ export function ComputerHardwareCard({ assetId, computer, options }: Props) {
                         </span>
                         <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100">
                             <User size={14} className="text-blue-500" />
-                            <span>{computer?.username || "Não Vinculado"}</span>
+                            {computer?.username ? (
+                                <span>{computer.username}</span>
+                            ) : (
+                                <span className="text-muted-foreground/50">
+                                    —
+                                </span>
+                            )}
                         </div>
                     </div>
 

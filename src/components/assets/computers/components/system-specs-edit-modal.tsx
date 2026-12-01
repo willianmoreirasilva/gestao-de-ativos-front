@@ -43,7 +43,8 @@ const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
 
 const hardwareSchema = z.object({
     hostname: z.string().trim().min(1, "Hostname é obrigatório"),
-    username: z.string().trim().min(1, "Usuário é obrigatório"),
+    // Opcional: há computadores sem um usuário específico
+    username: z.string().trim().optional(),
     anydesk: z.string().nullable().optional(), // 👈 Campo AnyDesk adicionado ao schema
     processorId: z.string().optional(),
     osId: z.string().optional(),
@@ -114,7 +115,8 @@ function SystemSpecsForm({
         startTransition(async () => {
             const payload = {
                 hostname: data.hostname,
-                username: data.username || "Utilizador Padrão",
+                // Vazio apaga o usuário (grava NULL, nunca um texto padrão)
+                username: normalizeNullableString(data.username),
                 anydesk: normalizeNullableString(data.anydesk),
                 processorId: normalizeNullableString(data.processorId),
                 osId: normalizeNullableString(data.osId),
@@ -172,7 +174,7 @@ function SystemSpecsForm({
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                                    Usuário *
+                                    Usuário
                                 </FormLabel>
                                 <FormControl>
                                     <Input {...field} className="h-9 text-xs" />
