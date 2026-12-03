@@ -8,7 +8,13 @@
  * matriz completa.
  */
 
-export const ROLES = ["SUPERADM", "ADMIN", "CAM_OPERATOR", "USER"] as const;
+export const ROLES = [
+    "SUPERADM",
+    "ADMIN",
+    "CAM_OPERATOR",
+    "USER",
+    "PRINTER_OPERATOR",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
@@ -31,10 +37,12 @@ export type Action = (typeof ACTIONS)[number];
  * - users: view = listar; create = convidar; update = alterar role,
  *   inativar e reativar; delete = excluir (anonimizar)
  * - profile: o próprio perfil (nome, foto, senha)
- * - assets: ativos comuns (todos, exceto câmeras, switches e APs)
+ * - assets: ativos comuns (todos, exceto impressoras, câmeras, switches e APs)
+ * - printers: ativos do tipo PRINTER
  * - cameras: ativos do tipo CAMERA
  * - networkDevices: ativos do tipo SWITCH e ACCESS_POINT
- * - reports: relatórios gerais; cameraReports: relatórios só de câmeras
+ * - reports: relatórios gerais; cameraReports: relatórios só de câmeras;
+ *   printerReports: relatórios só de impressoras
  * - ipFree: encontrar IPs e blocos livres
  * - ipUsage: IPs ocupados e a quem pertencem, disponibilidade detalhada
  *   e estatísticas de uso das sub-redes
@@ -48,11 +56,13 @@ export const RESOURCES = [
     "networks",
     "assets",
     "cameras",
+    "printers",
     "networkDevices",
     "departments",
     "locations",
     "reports",
     "cameraReports",
+    "printerReports",
     "auditLogs",
     "ipFree",
     "ipUsage",
@@ -65,6 +75,19 @@ const SUPERADM_ONLY: readonly Role[] = ["SUPERADM"];
 const MANAGERS: readonly Role[] = ["SUPERADM", "ADMIN"];
 const CAMERA_VIEWERS: readonly Role[] = ["SUPERADM", "ADMIN", "CAM_OPERATOR"];
 const CAMERA_EDITORS: readonly Role[] = ["SUPERADM", "CAM_OPERATOR"];
+// O PRINTER_OPERATOR só trabalha com impressoras: fora disso ele não vê
+// ativos, redes nem IPs, e em departamentos e locais só consulta.
+const NOT_PRINTER_OPERATOR: readonly Role[] = [
+    "SUPERADM",
+    "ADMIN",
+    "CAM_OPERATOR",
+    "USER",
+];
+const PRINTER_REPORT_VIEWERS: readonly Role[] = [
+    "SUPERADM",
+    "ADMIN",
+    "PRINTER_OPERATOR",
+];
 
 export const PERMISSIONS: Record<
     Resource,
@@ -78,12 +101,19 @@ export const PERMISSIONS: Record<
     },
     profile: { view: ALL, update: ALL },
     networks: {
-        view: ALL,
+        view: NOT_PRINTER_OPERATOR,
         create: MANAGERS,
         update: MANAGERS,
         delete: MANAGERS,
     },
     assets: {
+        view: NOT_PRINTER_OPERATOR,
+        viewDetails: NOT_PRINTER_OPERATOR,
+        create: NOT_PRINTER_OPERATOR,
+        update: NOT_PRINTER_OPERATOR,
+        delete: NOT_PRINTER_OPERATOR,
+    },
+    printers: {
         view: ALL,
         viewDetails: ALL,
         create: ALL,
@@ -98,7 +128,7 @@ export const PERMISSIONS: Record<
         delete: CAMERA_EDITORS,
     },
     networkDevices: {
-        view: ALL,
+        view: NOT_PRINTER_OPERATOR,
         viewDetails: MANAGERS,
         viewSecrets: MANAGERS,
         create: MANAGERS,
@@ -107,20 +137,21 @@ export const PERMISSIONS: Record<
     },
     departments: {
         view: ALL,
-        create: ALL,
-        update: ALL,
+        create: NOT_PRINTER_OPERATOR,
+        update: NOT_PRINTER_OPERATOR,
         delete: MANAGERS,
     },
     locations: {
         view: ALL,
-        create: ALL,
-        update: ALL,
+        create: NOT_PRINTER_OPERATOR,
+        update: NOT_PRINTER_OPERATOR,
         delete: MANAGERS,
     },
     reports: { view: MANAGERS },
     cameraReports: { view: CAMERA_VIEWERS },
+    printerReports: { view: PRINTER_REPORT_VIEWERS },
     auditLogs: { view: SUPERADM_ONLY },
-    ipFree: { view: ALL },
+    ipFree: { view: NOT_PRINTER_OPERATOR },
     ipUsage: { view: CAMERA_VIEWERS },
     ipReservations: {
         view: CAMERA_VIEWERS,
@@ -140,6 +171,17 @@ export function can(
 }
 
 export const CAMERA_TYPE = "CAMERA";
+export const PRINTER_TYPE = "PRINTER";
+/** Tipos de ativo (espelha o enum AssetType do Prisma) */
+export const ASSET_TYPES = [
+    "COMPUTER",
+    "PRINTER",
+    "PHONE",
+    "SWITCH",
+    "ACCESS_POINT",
+    "CAMERA",
+    "OTHER",
+] as const;
 export const NETWORK_DEVICE_TYPES: readonly string[] = [
     "SWITCH",
     "ACCESS_POINT",
@@ -149,8 +191,9 @@ export const CAMERA_NETWORK_TYPE = "CAMERA_VLAN";
 /** Recurso que rege um ativo, conforme o tipo dele */
 export function assetResource(
     type: string,
-): "assets" | "cameras" | "networkDevices" {
+): "assets" | "cameras" | "printers" | "networkDevices" {
     if (type === CAMERA_TYPE) return "cameras";
+    if (type === PRINTER_TYPE) return "printers";
     if (NETWORK_DEVICE_TYPES.includes(type)) return "networkDevices";
     return "assets";
 }
@@ -158,6 +201,19 @@ export function assetResource(
 /** A role enxerga ativos do tipo câmera? (USER não vê) */
 export function canSeeCameras(role: Role | null | undefined): boolean {
     return can(role, "cameras", "view");
+}
+
+/**
+ * Tipos de ativo que a role enxerga. `null` = todos. Deriva da matriz
+ * (`view` do recurso de cada tipo), então acompanha qualquer mudança nela.
+ */
+export function visibleAssetTypes(
+    role: Role | null | undefined,
+): readonly string[] | null {
+    const types = ASSET_TYPES.filter((type) =>
+        can(role, assetResource(type), "view"),
+    );
+    return types.length === ASSET_TYPES.length ? null : types;
 }
 
 /**

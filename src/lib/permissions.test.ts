@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     type Action,
     ACTIONS,
+    ASSET_TYPES,
     assetResource,
     can,
     canManageVlan,
@@ -15,73 +16,88 @@ import {
     RESOURCES,
     type Role,
     ROLES,
-} from "./permissions.js";
+    visibleAssetTypes,
+} from "./permissions";
 
 // Transcrição da matriz oficial (docs/permissoes.md).
-// Ordem das colunas: SUPERADM, ADMIN, CAM_OPERATOR, USER.
+// Ordem das colunas: SUPERADM, ADMIN, CAM_OPERATOR, USER, PRINTER_OPERATOR.
 // Ação ausente = inexistente (negada para todos).
 const EXPECTED: Record<Resource, Partial<Record<Action, string>>> = {
     users: {
-        view: "✅❌❌❌",
-        create: "✅❌❌❌",
-        update: "✅❌❌❌",
-        delete: "✅❌❌❌",
+        view: "✅❌❌❌❌",
+        create: "✅❌❌❌❌",
+        update: "✅❌❌❌❌",
+        delete: "✅❌❌❌❌",
     },
-    profile: { view: "✅✅✅✅", update: "✅✅✅✅" },
+    profile: { view: "✅✅✅✅✅", update: "✅✅✅✅✅" },
     networks: {
-        view: "✅✅✅✅",
-        create: "✅✅❌❌",
-        update: "✅✅❌❌",
-        delete: "✅✅❌❌",
+        view: "✅✅✅✅❌",
+        create: "✅✅❌❌❌",
+        update: "✅✅❌❌❌",
+        delete: "✅✅❌❌❌",
     },
     assets: {
-        view: "✅✅✅✅",
-        viewDetails: "✅✅✅✅",
-        create: "✅✅✅✅",
-        update: "✅✅✅✅",
-        delete: "✅✅✅✅",
+        view: "✅✅✅✅❌",
+        viewDetails: "✅✅✅✅❌",
+        create: "✅✅✅✅❌",
+        update: "✅✅✅✅❌",
+        delete: "✅✅✅✅❌",
+    },
+    printers: {
+        view: "✅✅✅✅✅",
+        viewDetails: "✅✅✅✅✅",
+        create: "✅✅✅✅✅",
+        update: "✅✅✅✅✅",
+        delete: "✅✅✅✅✅",
     },
     cameras: {
-        view: "✅✅✅❌",
-        viewDetails: "✅✅✅❌",
-        create: "✅❌✅❌",
-        update: "✅❌✅❌",
-        delete: "✅❌✅❌",
+        view: "✅✅✅❌❌",
+        viewDetails: "✅✅✅❌❌",
+        create: "✅❌✅❌❌",
+        update: "✅❌✅❌❌",
+        delete: "✅❌✅❌❌",
     },
     networkDevices: {
-        view: "✅✅✅✅",
-        viewDetails: "✅✅❌❌",
-        viewSecrets: "✅✅❌❌",
-        create: "✅✅❌❌",
-        update: "✅✅❌❌",
-        delete: "✅✅❌❌",
+        view: "✅✅✅✅❌",
+        viewDetails: "✅✅❌❌❌",
+        viewSecrets: "✅✅❌❌❌",
+        create: "✅✅❌❌❌",
+        update: "✅✅❌❌❌",
+        delete: "✅✅❌❌❌",
     },
     departments: {
-        view: "✅✅✅✅",
-        create: "✅✅✅✅",
-        update: "✅✅✅✅",
-        delete: "✅✅❌❌",
+        view: "✅✅✅✅✅",
+        create: "✅✅✅✅❌",
+        update: "✅✅✅✅❌",
+        delete: "✅✅❌❌❌",
     },
     locations: {
-        view: "✅✅✅✅",
-        create: "✅✅✅✅",
-        update: "✅✅✅✅",
-        delete: "✅✅❌❌",
+        view: "✅✅✅✅✅",
+        create: "✅✅✅✅❌",
+        update: "✅✅✅✅❌",
+        delete: "✅✅❌❌❌",
     },
-    reports: { view: "✅✅❌❌" },
-    cameraReports: { view: "✅✅✅❌" },
-    auditLogs: { view: "✅❌❌❌" },
-    ipFree: { view: "✅✅✅✅" },
-    ipUsage: { view: "✅✅✅❌" },
+    reports: { view: "✅✅❌❌❌" },
+    cameraReports: { view: "✅✅✅❌❌" },
+    printerReports: { view: "✅✅❌❌✅" },
+    auditLogs: { view: "✅❌❌❌❌" },
+    ipFree: { view: "✅✅✅✅❌" },
+    ipUsage: { view: "✅✅✅❌❌" },
     ipReservations: {
-        view: "✅✅✅❌",
-        create: "✅✅✅❌",
-        update: "✅✅✅❌",
-        delete: "✅✅✅❌",
+        view: "✅✅✅❌❌",
+        create: "✅✅✅❌❌",
+        update: "✅✅✅❌❌",
+        delete: "✅✅✅❌❌",
     },
 };
 
-const COLUMNS: Role[] = ["SUPERADM", "ADMIN", "CAM_OPERATOR", "USER"];
+const COLUMNS: Role[] = [
+    "SUPERADM",
+    "ADMIN",
+    "CAM_OPERATOR",
+    "USER",
+    "PRINTER_OPERATOR",
+];
 
 function expectedFor(resource: Resource, action: Action, role: Role) {
     const cell = EXPECTED[resource][action];
@@ -90,10 +106,10 @@ function expectedFor(resource: Resource, action: Action, role: Role) {
 }
 
 describe("can() cobre a matriz inteira", () => {
-    it("a transcrição tem 4 colunas por célula", () => {
+    it("a transcrição tem 5 colunas por célula", () => {
         for (const resource of RESOURCES) {
             for (const cell of Object.values(EXPECTED[resource])) {
-                expect([...cell]).toHaveLength(4);
+                expect([...cell]).toHaveLength(5);
             }
         }
     });
@@ -116,12 +132,12 @@ describe("can() cobre a matriz inteira", () => {
 });
 
 describe("regras derivadas", () => {
-    it("câmera usa cameras; switch e AP, networkDevices; os demais, assets", () => {
+    it("câmera usa cameras; impressora, printers; switch e AP, networkDevices; os demais, assets", () => {
         expect(assetResource("CAMERA")).toBe("cameras");
         expect(assetResource("SWITCH")).toBe("networkDevices");
         expect(assetResource("ACCESS_POINT")).toBe("networkDevices");
         expect(assetResource("COMPUTER")).toBe("assets");
-        expect(assetResource("PRINTER")).toBe("assets");
+        expect(assetResource("PRINTER")).toBe("printers");
         expect(assetResource("OTHER")).toBe("assets");
     });
 
@@ -194,5 +210,38 @@ describe("regras derivadas", () => {
         expect(canSeeNetworkType("USER", "GENERAL_DATA")).toBe(true);
         expect(canSeeNetworkType("CAM_OPERATOR", "GENERAL_DATA")).toBe(true);
         expect(canSeeNetworkType("ADMIN", "CAMERA_VLAN")).toBe(true);
+    });
+});
+
+describe("PRINTER_OPERATOR", () => {
+    it("enxerga só ativos do tipo PRINTER", () => {
+        expect(visibleAssetTypes("PRINTER_OPERATOR")).toEqual(["PRINTER"]);
+    });
+
+    it("os demais papéis não perdem nenhum tipo além do que já perdiam", () => {
+        expect(visibleAssetTypes("SUPERADM")).toBeNull();
+        expect(visibleAssetTypes("ADMIN")).toBeNull();
+        expect(visibleAssetTypes("CAM_OPERATOR")).toBeNull();
+        expect(visibleAssetTypes("USER")).toEqual(
+            ASSET_TYPES.filter((type) => type !== "CAMERA"),
+        );
+        expect(visibleAssetTypes(null)).toEqual([]);
+    });
+
+    it("não tem escopo de IP nem enxerga redes", () => {
+        expect(ipNetworkScope("PRINTER_OPERATOR", "ipFree")).toBeNull();
+        expect(ipNetworkScope("PRINTER_OPERATOR", "ipUsage")).toBeNull();
+        expect(
+            ipNetworkScope("PRINTER_OPERATOR", "ipReservations", "create"),
+        ).toBeNull();
+        expect(reservationNetworkTypes("PRINTER_OPERATOR")).toEqual([]);
+        for (const type of ["GENERAL_DATA", "CAMERA_VLAN", "SWITCH_MGMT"]) {
+            expect(canSeeNetworkType("PRINTER_OPERATOR", type)).toBe(false);
+            expect(canManageVlan("PRINTER_OPERATOR", type)).toBe(false);
+        }
+    });
+
+    it("não vê câmeras", () => {
+        expect(canSeeCameras("PRINTER_OPERATOR")).toBe(false);
     });
 });
