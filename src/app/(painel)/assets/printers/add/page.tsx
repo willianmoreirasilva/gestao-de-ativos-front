@@ -15,6 +15,7 @@ import { getAssetOptionsAction } from "@/actions/assets/asset-options.action";
 import { PrinterSpecsFormBlock } from "@/components/assets/printers/printer-specs-form-block";
 import { AllocationFormBlock } from "@/components/assets/shared/allocation-form-block";
 import { ConnectivityFormBlock } from "@/components/assets/shared/connectivity-form-block";
+import { useCan } from "@/components/permission-provider";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import {
@@ -25,6 +26,8 @@ import { OptionItem } from "@/types/assets";
 
 export default function AddPrinterPage() {
     const router = useRouter();
+    // Quem não vê redes (operador de impressoras) só digita o IP
+    const typedIpOnly = !useCan()("networks", "view");
     const [isLoadingOptions, setIsLoadingOptions] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -42,7 +45,7 @@ export default function AddPrinterPage() {
 
     const [selectedNetworkId, setSelectedNetworkId] = useState<string>("");
     const [selectedIpId, setSelectedIpId] = useState<string>("");
-    const [isManualMode, setIsManualMode] = useState<boolean>(false);
+    const [isManualMode, setIsManualMode] = useState<boolean>(typedIpOnly);
     const [manualIpValue, setManualIpValue] = useState<string>("");
     const [ipFieldErrors, setIpFieldErrors] = useState<{
         [key: string]: string[];
@@ -62,7 +65,7 @@ export default function AddPrinterPage() {
             locationId: "",
             unitId: "",
             userId: "",
-            isManualMode: false,
+            isManualMode: typedIpOnly,
             manualIpValue: "",
             selectedNetworkId: "",
             selectedIpId: "",
@@ -94,8 +97,9 @@ export default function AddPrinterPage() {
     }, []);
 
     const handleManualModeChange = (manual: boolean) => {
-        setIsManualMode(manual);
-        form.setValue("isManualMode", manual, { shouldValidate: true });
+        const next = typedIpOnly || manual;
+        setIsManualMode(next);
+        form.setValue("isManualMode", next, { shouldValidate: true });
 
         setSelectedNetworkId("");
         setSelectedIpId("");

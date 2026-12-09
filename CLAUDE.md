@@ -45,7 +45,7 @@ A documentação completa está em `docs/` (índice: `docs/README.md`). Problema
 
 ## Convenções
 
-- **Permissões:** siga a matriz de `docs/permissoes.md`, codificada em `src/lib/permissions.ts`. Esse arquivo é uma **cópia idêntica** do backend: altere os dois juntos, com os testes. Na interface:
+- **Permissões:** siga a matriz de `docs/permissoes.md`, codificada em `src/lib/permissions.ts`. Esse arquivo é uma **cópia idêntica** do backend: altere os dois juntos, com os testes. **Toda mudança de permissão atualiza `docs/permissoes.md` no mesmo PR** (regra atual no topo e uma entrada em "Histórico"). Na interface:
   - páginas: `<RequirePermission>`;
   - botões e atalhos: `<Can>` / `useCan()`;
   - menu: campo `permission`;

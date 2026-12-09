@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/tooltip";
 import { sidebarMenuConfig } from "@/config/sidebar-menu";
 import { authClient } from "@/lib/auth-client";
+import { canAny } from "@/lib/permission-check";
 import { can } from "@/lib/permissions";
 import { ROLE_LABELS } from "@/lib/user-roles";
 import { cn } from "@/lib/utils";
@@ -108,11 +109,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
                         const allowedItems = group.items.filter(
                             (item) =>
                                 !item.permission ||
-                                can(
-                                    user.role,
-                                    item.permission.resource,
-                                    item.permission.action,
-                                ),
+                                canAny(user.role, item.permission),
                         );
 
                         if (allowedItems.length === 0) return null;

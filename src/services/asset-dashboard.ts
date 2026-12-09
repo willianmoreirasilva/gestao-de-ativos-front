@@ -16,7 +16,7 @@ export interface AssetTypeStat {
 export interface AssetDashboardData {
     summary: {
         totalAssets: number;
-        totalDepartments: number;
+        totalDepartments: number | null;
         // Mapeados via assetsByType
     };
     assetsByType: AssetTypeStat[];

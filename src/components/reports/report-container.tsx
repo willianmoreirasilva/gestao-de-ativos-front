@@ -13,6 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import React, { useState, useTransition } from "react";
 
 import { getAssetReportAction } from "@/actions/reports";
+import { useCan } from "@/components/permission-provider";
 import type {
     AssetReportData,
     ReportCascadeInfo,
@@ -66,8 +67,21 @@ export function ReportContainer({
     const [ipStatus, setIpStatus] = useState(
         searchParams.get("ipStatus") || "ALL",
     );
+    // Sem relatório geral, o tipo do papel é fixo (câmeras ou impressoras)
+    const can = useCan();
+    const fixedType = can("reports", "view")
+        ? null
+        : can("printerReports", "view")
+          ? "PRINTER"
+          : can("cameraReports", "view")
+            ? "CAMERA"
+            : null;
     const [selectedTypes, setSelectedTypes] = useState<string[]>(
-        searchParams.get("types") ? searchParams.get("types")!.split(",") : [],
+        fixedType
+            ? [fixedType]
+            : searchParams.get("types")
+              ? searchParams.get("types")!.split(",")
+              : [],
     );
     const [departmentId, setDepartmentId] = useState(
         searchParams.get("departmentId") || "",

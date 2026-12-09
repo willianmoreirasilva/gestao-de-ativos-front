@@ -1,15 +1,22 @@
 "use server";
 
+import { can } from "@/lib/permissions";
 import { departmentService } from "@/services/department";
 import { locationService } from "@/services/location";
 import { optionsService } from "@/services/options";
 import { switchService } from "@/services/switches";
+import { userService } from "@/services/user";
 
 /**
  * Agrega dados para preenchimento de formulários e selects em telas de criação/edição
  */
 export async function getAssetOptionsAction() {
     try {
+        // Operador de impressoras: sem opções de computador nem switches
+        // (a API responde 403); só departamentos e locais
+        const { data: profile } = await userService.getMyProfile();
+        const seesAssets = can(profile?.role, "assets", "view");
+        const seesSwitches = can(profile?.role, "networkDevices", "view");
         const [
             processorsRes,
             osRes,
@@ -18,12 +25,22 @@ export async function getAssetOptionsAction() {
             locationsRes,
             switchesRes,
         ] = await Promise.all([
-            optionsService.getProcessors().catch(() => ({ data: [] })),
-            optionsService.getOperatingSystems().catch(() => ({ data: [] })),
-            optionsService.getDisks().catch(() => ({ data: [] })),
+            seesAssets
+                ? optionsService.getProcessors().catch(() => ({ data: [] }))
+                : { data: [] },
+            seesAssets
+                ? optionsService
+                      .getOperatingSystems()
+                      .catch(() => ({ data: [] }))
+                : { data: [] },
+            seesAssets
+                ? optionsService.getDisks().catch(() => ({ data: [] }))
+                : { data: [] },
             departmentService.getDepartments(1, 1000),
             locationService.getLocations(1, 1000),
-            switchService.getSwitches({ page: 1, limit: 1000 }),
+            seesSwitches
+                ? switchService.getSwitches({ page: 1, limit: 1000 })
+                : { data: [] },
         ]);
 
         return {

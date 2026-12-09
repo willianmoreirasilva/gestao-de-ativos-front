@@ -32,14 +32,22 @@ export function ReportTypeSelector({
     selectedTypes,
     onChange,
 }: ReportTypeSelectorProps) {
-    // Sem relatório geral (CAM_OPERATOR), só o tipo Câmera é oferecido
-    const canGeneralReports = useCan()("reports", "view");
-    const availableTypes = canGeneralReports
+    // Sem relatório geral, só o tipo do papel é oferecido: Câmera
+    // (CAM_OPERATOR) ou Impressora (PRINTER_OPERATOR). Esse tipo único não
+    // pode ser desmarcado, porque a API exige o filtro de tipo.
+    const can = useCan();
+    const availableTypes = can("reports", "view")
         ? ASSET_TYPES
-        : ASSET_TYPES.filter((type) => type.id === "CAMERA");
+        : ASSET_TYPES.filter(
+              (type) =>
+                  (type.id === "CAMERA" && can("cameraReports", "view")) ||
+                  (type.id === "PRINTER" && can("printerReports", "view")),
+          );
 
     const toggleType = (typeId: string) => {
-        if (selectedTypes.includes(typeId)) {
+        if (availableTypes.length === 1) {
+            onChange([typeId]);
+        } else if (selectedTypes.includes(typeId)) {
             onChange(selectedTypes.filter((t) => t !== typeId));
         } else {
             onChange([...selectedTypes, typeId]);

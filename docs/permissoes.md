@@ -10,6 +10,33 @@ Convenções:
 - `back:` indica um caminho no repositório `../sysip-backend-2.0`; os outros caminhos são deste repositório (front).
 - O código chama a role `SUPERADMIN` da matriz de `SUPERADM` (enum `UserRole`).
 
+## Regra atual: PRINTER_OPERATOR
+
+> **Regra de manutenção:** toda mudança de permissão (matriz, rota, action ou tela) atualiza este arquivo **no mesmo PR**: a regra atual, a tabela abaixo e uma entrada em "Histórico", no fim.
+
+O PRINTER_OPERATOR (rótulo "Operador de impressoras") trabalha só com impressoras. Esta seção é a regra vigente para ele; as tabelas da seção 1 listam as outras quatro roles. A fonte do código é `src/lib/permissions.ts` (cópia idêntica de `back:src/lib/permissions.ts`), e o teste da matriz cobre as 5 roles.
+
+| Recurso | PRINTER_OPERATOR |
+|---|---|
+| Impressoras: listar, detalhe, criar, editar e excluir | ✅ |
+| Outros ativos (computadores, telefones, câmeras, switches, APs) | ❌ não vê: URL direta responde 404; lista, busca e dashboard não os trazem |
+| Dashboard | só os números de impressoras (sem redes, IPs e departamentos) |
+| Departamentos e locais | só visualiza; seleciona no cadastro da impressora |
+| Redes (inclusive a VLAN de câmeras) | ❌ `networks.view` negado |
+| IP | digita o IP no cadastro (e na troca de IP) da impressora; sem "Encontrar IPs livres", sem Visão Geral de IPs, sem reservas; não vê quem usa um IP ocupado |
+| Switch e porta | não vê nem escolhe; o back recusa `switchId` e `switchPort`; ao editar uma impressora já ligada, os valores são mantidos |
+| Relatórios | só com o filtro de tipos exatamente `["PRINTER"]` (`printerReports`); sem filtro, agrupamento ou expansão por rede ou switch |
+| Auditoria, usuários e opções de computador | ❌ |
+
+**IP digitado.** A equipe de TI informa o IP correto e o operador só o digita. O servidor resolve o endereço, aceita apenas IP livre de uma rede `GENERAL_DATA` (as impressoras ficam na mesma rede dos computadores) e recusa sem revelar quem usa o IP nem dados da rede:
+- formato inválido: "IP inválido" (400);
+- IP inexistente ou fora das redes permitidas: "Este IP não pertence a uma rede permitida para impressoras. Confirme o IP com a equipe de TI" (409);
+- IP em uso ou reservado: "O IP X já está em uso. Confirme o IP com a equipe de TI" (409).
+
+No front, a mensagem aparece no próprio campo de IP. Detalhes e decisões: `docs/plano-printer-operator.md`.
+
+**Efeito nas outras roles:** nenhuma. Impressoras passaram a ter recurso próprio (`printers`, aberto a todas as roles) e `assets` ficou sem o PRINTER_OPERATOR; para as demais roles o acesso é o mesmo de antes.
+
 ## 1. Matriz de permissões oficial
 
 Roles: SUPERADMIN, ADMIN, CAM_OPERATOR, USER
@@ -442,3 +469,18 @@ As páginas do front também foram conferidas por role:
   - é idempotente;
   - **precisa rodar uma vez em cada ambiente**, com a chave daquele ambiente.
 - **Banco local:** a migração cifrou 35 de 36 APs. **Perder a chave significa perder as senhas cifradas.**
+
+## Histórico
+
+Cada mudança de permissão ganha uma entrada, da mais recente para a mais antiga, no mesmo PR que a faz.
+
+### 09/12/2026: criação do PRINTER_OPERATOR
+- **Motivo:** a pessoa que cuida das impressoras precisa cadastrar, editar e excluí-las sem enxergar o resto do inventário, a rede nem os IPs.
+- **O que mudou:**
+  - nova role `PRINTER_OPERATOR` (enum com migration `ADD VALUE`);
+  - recursos `printers` e `printerReports`;
+  - `assets` e `networks` passam a excluir o novo papel, e departamentos e locais ficam só para consulta;
+  - back: visibilidade por inclusão de tipos, IP digitado validado no servidor, recusa de `switchId` e `switchPort`;
+  - front: menu, guardas de página, formulário e detalhe da impressora só com o campo de IP, relatórios fixos em impressoras.
+- **Decisões:** impressoras ficam na mesma rede dos computadores (`GENERAL_DATA`); não há endpoint de IPs livres para o operador; as mensagens de IP errado são específicas, mas sem dados da rede.
+- **Branches:** `feat/printer-operator` nos dois repositórios.

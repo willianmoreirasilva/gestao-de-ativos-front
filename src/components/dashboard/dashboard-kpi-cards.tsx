@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils";
 
 type DashboardKpiCardsProps = {
     totalAssets: number;
-    totalNetworks: number;
-    totalDepartments: number;
-    totalLocations: number;
+    // Sem estes (operador de impressoras), só o total de ativos aparece
+    totalNetworks?: number;
+    totalDepartments?: number;
+    totalLocations?: number;
+    totalAssetsTitle?: string;
 };
 
 export function DashboardKpiCards({
@@ -14,10 +16,11 @@ export function DashboardKpiCards({
     totalNetworks,
     totalDepartments,
     totalLocations,
+    totalAssetsTitle = "Total de Ativos",
 }: DashboardKpiCardsProps) {
-    const kpis = [
+    const allKpis = [
         {
-            title: "Total de Ativos",
+            title: totalAssetsTitle,
             value: totalAssets,
             icon: Laptop,
             color: "text-blue-500",
@@ -45,6 +48,7 @@ export function DashboardKpiCards({
             bg: "bg-amber-500/10",
         },
     ];
+    const kpis = allKpis.filter((kpi) => kpi.value !== undefined);
 
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

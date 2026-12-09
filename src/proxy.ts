@@ -16,6 +16,33 @@ const RESTRICTED_ROUTES: {
     fallback: (match: RegExpExecArray) => string;
 }[] = [
     {
+        // Redes (listagem, cadastro e edição) e painel de infraestrutura
+        pattern: /^\/infra(\/networks(\/.*)?)?\/?$/,
+        resource: "networks",
+        action: "view",
+        fallback: () => "/infra/departments",
+    },
+    {
+        // Visão Geral de IPs
+        pattern: /^\/dashboard\/overview\/?$/,
+        resource: "ipFree",
+        action: "view",
+        fallback: () => "/dashboard",
+    },
+    {
+        // Departamentos e locais: o operador de impressoras só consulta
+        pattern: /^\/infra\/(departments|locations)\/add\/?$/,
+        resource: "departments",
+        action: "create",
+        fallback: (match) => `/infra/${match[1]}`,
+    },
+    {
+        pattern: /^\/infra\/(departments\/[^/]+|locations\/edit\/[^/]+)\/?$/,
+        resource: "departments",
+        action: "update",
+        fallback: (match) => `/infra/${match[1].split("/")[0]}`,
+    },
+    {
         // Switches e APs: detalhe e criação só para SUPERADM e ADMIN
         pattern: /^\/assets\/(switches|access-points)\/add\/?$/,
         resource: "networkDevices",
@@ -27,6 +54,27 @@ const RESTRICTED_ROUTES: {
         resource: "networkDevices",
         action: "viewDetails",
         fallback: (match) => `/assets/${match[1]}`,
+    },
+    {
+        // Outros tipos de ativo: o operador de impressoras não os vê (a API
+        // responde 404)
+        pattern: /^\/assets\/(computers|phones|switches|access-points)(\/.*)?$/,
+        resource: "assets",
+        action: "view",
+        fallback: () => "/assets/printers",
+    },
+    {
+        pattern: /^\/assets\/cameras(\/.*)?$/,
+        resource: "cameras",
+        action: "view",
+        fallback: () => "/dashboard",
+    },
+    {
+        // Cadastro de impressora
+        pattern: /^\/assets\/printers\/add\/?$/,
+        resource: "printers",
+        action: "create",
+        fallback: () => "/assets/printers",
     },
 ];
 

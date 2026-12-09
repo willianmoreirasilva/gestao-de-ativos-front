@@ -8,6 +8,8 @@ import { userService } from "@/services/user";
 type RequirePermissionProps = {
     resource: Resource;
     action: Action;
+    // Alternativas: basta ter uma delas (além de resource/action)
+    anyOf?: readonly { resource: Resource; action: Action }[];
     message?: string;
     children: ReactNode;
 };
@@ -20,6 +22,7 @@ type RequirePermissionProps = {
 export async function RequirePermission({
     resource,
     action,
+    anyOf,
     message,
     children,
 }: RequirePermissionProps) {
@@ -27,7 +30,10 @@ export async function RequirePermission({
 
     if (status === 401) redirect("/login");
 
-    if (!can(profile?.role, resource, action)) {
+    const allowed =
+        can(profile?.role, resource, action) ||
+        (anyOf?.some((p) => can(profile?.role, p.resource, p.action)) ?? false);
+    if (!allowed) {
         return <AccessDenied message={message} />;
     }
 

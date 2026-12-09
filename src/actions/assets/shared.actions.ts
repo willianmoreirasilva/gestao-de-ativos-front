@@ -3,7 +3,11 @@
 
 "use server";
 
-import { apiErrorMessage, describeApiError } from "@/lib/api-error";
+import {
+    apiErrorMessage,
+    describeApiError,
+    getApiErrorStatus,
+} from "@/lib/api-error";
 import { getServerApi } from "@/lib/server-api";
 import { sanitizePayloadForBackend } from "@/lib/utils";
 
@@ -16,6 +20,8 @@ export async function updateAssetConnectivityAction(
     assetId: string,
     payload: {
         newIpId?: string | null;
+        // IP digitado (PRINTER_OPERATOR): o servidor o resolve e valida
+        newIpAddress?: string | null;
         connectedToSwitchId?: string | null;
         switchPort?: number | null;
     },
@@ -32,10 +38,18 @@ export async function updateAssetConnectivityAction(
 
         return { success: true, data: response.data?.data };
     } catch (error) {
-        return handleError(
+        const result = await handleError(
             error,
             "Erro ao atualizar os dados de conectividade de rede.",
         );
+        // 409 com IP digitado: a mensagem aparece no campo de IP
+        if (payload.newIpAddress && getApiErrorStatus(error) === 409) {
+            return {
+                success: false,
+                fieldErrors: { manualIpValue: [result.error as string] },
+            };
+        }
+        return result;
     }
 }
 

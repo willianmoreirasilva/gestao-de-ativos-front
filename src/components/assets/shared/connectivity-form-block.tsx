@@ -3,6 +3,7 @@
 import { Link2, Network, Terminal } from "lucide-react";
 import { Control, FieldValues, Path, useWatch } from "react-hook-form";
 
+import { useCan } from "@/components/permission-provider";
 import { ComboboxSearch } from "@/components/ui/combobox-search";
 import {
     FormControl,
@@ -54,6 +55,8 @@ export function ConnectivityFormBlock<TFieldValues extends FieldValues>({
         name: "switchId" as Path<TFieldValues>,
     });
     const isSwitchDisconnected = !watchedSwitchId || watchedSwitchId === "";
+    // Quem não vê switches (operador de impressoras) não escolhe switch e porta
+    const canSeeSwitches = useCan()("networkDevices", "view");
 
     return (
         <div className="h-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 shadow-sm flex flex-col justify-between space-y-5">
@@ -89,88 +92,90 @@ export function ConnectivityFormBlock<TFieldValues extends FieldValues>({
             </div>
 
             {/* Mapeamento de Switch */}
-            <div className="pt-4 border-t border-dashed border-zinc-200 dark:border-zinc-800 space-y-3 mt-auto">
-                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
-                    <Link2 size={14} className="text-zinc-400" />
-                    Mapeamento Físico de Switch
-                </span>
+            {canSeeSwitches && (
+                <div className="pt-4 border-t border-dashed border-zinc-200 dark:border-zinc-800 space-y-3 mt-auto">
+                    <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                        <Link2 size={14} className="text-zinc-400" />
+                        Mapeamento Físico de Switch
+                    </span>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
-                        control={control}
-                        name={"switchId" as Path<TFieldValues>}
-                        render={({ field, fieldState }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    Switch Concentrador
-                                </FormLabel>
-                                <ComboboxSearch
-                                    options={switches}
-                                    value={field.value || ""}
-                                    onChange={(val) =>
-                                        field.onChange(val || "")
-                                    }
-                                    placeholder="Pesquisar switch..."
-                                    disabled={disabled}
-                                />
-                                <FieldError
-                                    errors={
-                                        fieldState.error?.message
-                                            ? [fieldState.error.message]
-                                            : undefined
-                                    }
-                                />
-                            </FormItem>
-                        )}
-                    />
-
-                    <FormField
-                        control={control}
-                        name={"switchPort" as Path<TFieldValues>}
-                        render={({ field, fieldState }) => (
-                            <FormItem>
-                                <FormLabel className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    Porta Física
-                                </FormLabel>
-                                <FormControl>
-                                    <Input
-                                        {...field}
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={control}
+                            name={"switchId" as Path<TFieldValues>}
+                            render={({ field, fieldState }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                                        Switch Concentrador
+                                    </FormLabel>
+                                    <ComboboxSearch
+                                        options={switches}
                                         value={field.value || ""}
-                                        placeholder={
-                                            isSwitchDisconnected
-                                                ? "Selecione um switch"
-                                                : "Ex: 24"
+                                        onChange={(val) =>
+                                            field.onChange(val || "")
                                         }
-                                        disabled={
-                                            isSwitchDisconnected || disabled
-                                        }
-                                        onChange={(e) => {
-                                            // Remove tudo que NÃO for dígito numérico (letras, símbolos, hífens, etc.)
-                                            const sanitizedValue =
-                                                e.target.value.replace(
-                                                    /\D/g,
-                                                    "",
-                                                );
-                                            field.onChange(sanitizedValue);
-                                        }}
-                                        className="h-9 text-xs font-mono disabled:bg-zinc-50 dark:disabled:bg-zinc-900/50 disabled:text-zinc-400 dark:disabled:text-zinc-500 bg-zinc-50/50 dark:bg-zinc-900/50 transition-colors"
+                                        placeholder="Pesquisar switch..."
+                                        disabled={disabled}
                                     />
-                                </FormControl>
-                                <FieldError
-                                    errors={
-                                        fieldState.error?.message
-                                            ? [fieldState.error.message]
-                                            : undefined
-                                    }
-                                />
-                            </FormItem>
-                        )}
-                    />
+                                    <FieldError
+                                        errors={
+                                            fieldState.error?.message
+                                                ? [fieldState.error.message]
+                                                : undefined
+                                        }
+                                    />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={control}
+                            name={"switchPort" as Path<TFieldValues>}
+                            render={({ field, fieldState }) => (
+                                <FormItem>
+                                    <FormLabel className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                                        Porta Física
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Input
+                                            {...field}
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={field.value || ""}
+                                            placeholder={
+                                                isSwitchDisconnected
+                                                    ? "Selecione um switch"
+                                                    : "Ex: 24"
+                                            }
+                                            disabled={
+                                                isSwitchDisconnected || disabled
+                                            }
+                                            onChange={(e) => {
+                                                // Remove tudo que NÃO for dígito numérico (letras, símbolos, hífens, etc.)
+                                                const sanitizedValue =
+                                                    e.target.value.replace(
+                                                        /\D/g,
+                                                        "",
+                                                    );
+                                                field.onChange(sanitizedValue);
+                                            }}
+                                            className="h-9 text-xs font-mono disabled:bg-zinc-50 dark:disabled:bg-zinc-900/50 disabled:text-zinc-400 dark:disabled:text-zinc-500 bg-zinc-50/50 dark:bg-zinc-900/50 transition-colors"
+                                        />
+                                    </FormControl>
+                                    <FieldError
+                                        errors={
+                                            fieldState.error?.message
+                                                ? [fieldState.error.message]
+                                                : undefined
+                                        }
+                                    />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { findIpByAddressAction } from "@/actions/assets";
 import { updateAssetConnectivityAction } from "@/actions/assets/shared.actions";
+import { useCan } from "@/components/permission-provider";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -58,7 +59,11 @@ export function QuickChangeIpModal({ assetId, currentIp, vlanType }: Props) {
         : "GENERAL_DATA";
 
     // Estados do Formulário
-    const [isManualMode, setIsManualMode] = useState(false);
+    // Quem não vê redes (operador de impressoras) só digita o IP informado
+    // pela equipe de TI: o servidor o resolve e valida
+    const typedIpOnly = !useCan()("networks", "view");
+    const [isManualModeState, setIsManualMode] = useState(false);
+    const isManualMode = typedIpOnly || isManualModeState;
     const [manualIpValue, setManualIpValue] = useState("");
     const [selectedNetworkId, setSelectedNetworkId] = useState("");
     const [selectedIpId, setSelectedIpId] = useState("");
@@ -104,33 +109,39 @@ export function QuickChangeIpModal({ assetId, currentIp, vlanType }: Props) {
             }
 
             // 2. Consulta via Server Action com o vlanType sanitizado
-            const ipLookup = await findIpByAddressAction(
-                manualIpValue,
-                validVlanType,
-            );
+            // (o operador de impressoras não consulta redes: vai direto)
+            if (!typedIpOnly) {
+                const ipLookup = await findIpByAddressAction(
+                    manualIpValue,
+                    validVlanType,
+                );
 
-            // ✅ Trava de Validação: Verifica sucesso e pertinência do IP à VLAN
-            if (!ipLookup.success || !ipLookup.data?.id) {
-                setFieldErrors({
-                    manualIpValue: [
-                        ipLookup.error ||
-                            `O IP ${manualIpValue} é inválido, está indisponível ou não pertence à rede ${validVlanType}.`,
-                    ],
-                });
-                setIsPending(false);
-                return;
+                // ✅ Trava de Validação: Verifica sucesso e pertinência do IP à VLAN
+                if (!ipLookup.success || !ipLookup.data?.id) {
+                    setFieldErrors({
+                        manualIpValue: [
+                            ipLookup.error ||
+                                `O IP ${manualIpValue} é inválido, está indisponível ou não pertence à rede ${validVlanType}.`,
+                        ],
+                    });
+                    setIsPending(false);
+                    return;
+                }
+
+                targetIpId = ipLookup.data.id;
             }
-
-            targetIpId = ipLookup.data.id;
         } else {
             targetIpId =
                 selectedNetworkId === "REMOVE_IP" ? null : selectedIpId;
         }
 
         // 3. Atualiza o ativo via Action de Conectividade
-        const result = await updateAssetConnectivityAction(assetId, {
-            newIpId: targetIpId,
-        });
+        const result = await updateAssetConnectivityAction(
+            assetId,
+            typedIpOnly
+                ? { newIpAddress: manualIpValue.trim() }
+                : { newIpId: targetIpId },
+        );
 
         if (!result.success) {
             if (result.fieldErrors) {

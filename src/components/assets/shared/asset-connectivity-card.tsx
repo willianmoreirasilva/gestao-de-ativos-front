@@ -3,6 +3,7 @@
 import { Hash, Link2, Network, Pencil, Terminal } from "lucide-react";
 import { useState } from "react";
 
+import { useCan } from "@/components/permission-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,6 +75,10 @@ export function AssetConnectivityCard({
     readOnly = false,
 }: AssetConnectivityCardProps) {
     const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
+    // Quem não vê redes nem switches (operador de impressoras) só vê o IP
+    const can = useCan();
+    const showNetwork = can("networks", "view");
+    const showSwitch = can("networkDevices", "view");
 
     // 💡 2. Sanitização e Resolução Inteligente por Tipo de Ativo
     const getVlanTypeByAsset = (): VlanType => {
@@ -116,7 +121,7 @@ export function AssetConnectivityCard({
                         <Terminal size={16} className="text-emerald-500" />{" "}
                         Conectividade IP & Rede
                     </CardTitle>
-                    {!readOnly && (
+                    {!readOnly && showSwitch && (
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
@@ -162,78 +167,84 @@ export function AssetConnectivityCard({
                         </div>
 
                         {/* Escopo da VLAN com Tag */}
-                        <div className="space-y-1.5">
-                            <span className="text-xs text-muted-foreground block">
-                                VLAN / Segmentação
-                            </span>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <Network
-                                    size={14}
-                                    className="text-zinc-400 shrink-0"
-                                />
-                                <Badge
-                                    variant="outline"
-                                    className={cn(
-                                        "text-xs font-medium px-2.5 py-0.5 rounded-md",
-                                        currentVlan.className,
-                                    )}
-                                >
-                                    {currentVlan.label}
-                                </Badge>
-
-                                {vlanTag && (
-                                    <Badge
-                                        variant="secondary"
-                                        className="text-[10px] font-mono font-bold flex items-center gap-0.5 h-5 px-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
-                                    >
-                                        <Hash size={10} />
-                                        Tag {vlanTag}
-                                    </Badge>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Conexão Switch & Porta */}
-                        <div className="space-y-1.5 pt-2.5 border-t border-dashed border-zinc-100 dark:border-zinc-800">
-                            <span className="text-xs text-muted-foreground block">
-                                Switch Conectado
-                            </span>
-                            {connectedToSwitch ? (
-                                <div className="flex items-start justify-between gap-2 text-sm bg-zinc-50/50 dark:bg-zinc-900/30 p-2 rounded-lg border border-zinc-100 dark:border-zinc-900">
-                                    <div className="flex gap-2">
-                                        <Link2
-                                            size={15}
-                                            className="text-blue-500 shrink-0 mt-0.5"
-                                        />
-                                        <div className="flex flex-col">
-                                            <span className="font-semibold text-zinc-800 dark:text-zinc-200 leading-tight">
-                                                {connectedToSwitch.hostname ||
-                                                    "Sem Hostname"}
-                                            </span>
-                                            {connectedToSwitch.model && (
-                                                <span className="text-[10px] text-zinc-400 font-medium">
-                                                    {connectedToSwitch.vendor
-                                                        ? `${connectedToSwitch.vendor} `
-                                                        : ""}
-                                                    {connectedToSwitch.model}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-
+                        {showNetwork && (
+                            <div className="space-y-1.5">
+                                <span className="text-xs text-muted-foreground block">
+                                    VLAN / Segmentação
+                                </span>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Network
+                                        size={14}
+                                        className="text-zinc-400 shrink-0"
+                                    />
                                     <Badge
                                         variant="outline"
-                                        className="font-mono text-xs font-bold shrink-0 bg-blue-500/5 text-blue-600 border-blue-500/15 dark:bg-blue-400/5 dark:text-blue-400 dark:border-blue-400/15"
+                                        className={cn(
+                                            "text-xs font-medium px-2.5 py-0.5 rounded-md",
+                                            currentVlan.className,
+                                        )}
                                     >
-                                        Porta {switchPort || "N/A"}
+                                        {currentVlan.label}
                                     </Badge>
+
+                                    {vlanTag && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="text-[10px] font-mono font-bold flex items-center gap-0.5 h-5 px-1.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                                        >
+                                            <Hash size={10} />
+                                            Tag {vlanTag}
+                                        </Badge>
+                                    )}
                                 </div>
-                            ) : (
-                                <span className="text-xs text-zinc-400 italic">
-                                    Sem conexão de Switch configurada.
+                            </div>
+                        )}
+
+                        {/* Conexão Switch & Porta */}
+                        {showSwitch && (
+                            <div className="space-y-1.5 pt-2.5 border-t border-dashed border-zinc-100 dark:border-zinc-800">
+                                <span className="text-xs text-muted-foreground block">
+                                    Switch Conectado
                                 </span>
-                            )}
-                        </div>
+                                {connectedToSwitch ? (
+                                    <div className="flex items-start justify-between gap-2 text-sm bg-zinc-50/50 dark:bg-zinc-900/30 p-2 rounded-lg border border-zinc-100 dark:border-zinc-900">
+                                        <div className="flex gap-2">
+                                            <Link2
+                                                size={15}
+                                                className="text-blue-500 shrink-0 mt-0.5"
+                                            />
+                                            <div className="flex flex-col">
+                                                <span className="font-semibold text-zinc-800 dark:text-zinc-200 leading-tight">
+                                                    {connectedToSwitch.hostname ||
+                                                        "Sem Hostname"}
+                                                </span>
+                                                {connectedToSwitch.model && (
+                                                    <span className="text-[10px] text-zinc-400 font-medium">
+                                                        {connectedToSwitch.vendor
+                                                            ? `${connectedToSwitch.vendor} `
+                                                            : ""}
+                                                        {
+                                                            connectedToSwitch.model
+                                                        }
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <Badge
+                                            variant="outline"
+                                            className="font-mono text-xs font-bold shrink-0 bg-blue-500/5 text-blue-600 border-blue-500/15 dark:bg-blue-400/5 dark:text-blue-400 dark:border-blue-400/15"
+                                        >
+                                            Porta {switchPort || "N/A"}
+                                        </Badge>
+                                    </div>
+                                ) : (
+                                    <span className="text-xs text-zinc-400 italic">
+                                        Sem conexão de Switch configurada.
+                                    </span>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {!readOnly && (
@@ -248,7 +259,7 @@ export function AssetConnectivityCard({
                 </CardContent>
 
                 <SwitchConnectionEditModal
-                    isOpen={!readOnly && isSwitchModalOpen}
+                    isOpen={!readOnly && showSwitch && isSwitchModalOpen}
                     onClose={() => setIsSwitchModalOpen(false)}
                     assetId={assetId}
                     currentSwitchId={connectedToSwitch?.id || null}

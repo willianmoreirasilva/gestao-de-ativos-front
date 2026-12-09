@@ -4,10 +4,12 @@ import type { Metadata } from "next";
 import { AssetTechnicalCard } from "@/components/assets/shared/asset-technical-card";
 import { BackButton } from "@/components/users/back-button";
 import { PageTitle } from "@/components/users/page-title";
+import { can } from "@/lib/permissions";
 import { getAssetById } from "@/services/assets";
 import { departmentService } from "@/services/department";
 import { locationService } from "@/services/location";
 import { switchService } from "@/services/switches";
+import { userService } from "@/services/user";
 
 export const metadata: Metadata = { title: "Impressora" };
 
@@ -17,13 +19,18 @@ interface Props {
 
 export default async function PrinterDetailsPage({ params }: Props) {
     const { id } = await params;
+    const { data: profile } = await userService.getMyProfile();
+    // Operador de impressoras não vê switches (a API responde 403)
+    const seesSwitches = can(profile?.role, "networkDevices", "view");
 
     const [assetResult, departmentsRes, locationsRes, switchesRes] =
         await Promise.all([
             getAssetById(id),
             departmentService.getDepartments(1, 1000),
             locationService.getLocations(1, 1000),
-            switchService.getSwitches({ page: 1, limit: 100 }),
+            seesSwitches
+                ? switchService.getSwitches({ page: 1, limit: 100 })
+                : { data: [] },
         ]);
 
     const asset = assetResult?.data;

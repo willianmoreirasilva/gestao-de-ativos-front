@@ -4,7 +4,7 @@ import { ArrowRight, FileText, Layers, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
 import { useCan } from "@/components/permission-provider";
-import type { Action, Resource } from "@/lib/permissions";
+import { type Permission, REPORT_PERMISSIONS } from "@/lib/permission-check";
 import { cn } from "@/lib/utils";
 
 type QuickAction = {
@@ -15,7 +15,7 @@ type QuickAction = {
     color: string;
     bg: string;
     // Atalho só aparece para quem tem a permissão
-    permission?: { resource: Resource; action: Action };
+    permission?: Permission | readonly Permission[];
 };
 
 export function DashboardQuickActions() {
@@ -29,6 +29,7 @@ export function DashboardQuickActions() {
             icon: Layers,
             color: "text-blue-500",
             bg: "bg-blue-500/10",
+            permission: { resource: "ipFree", action: "view" },
         },
         {
             title: "Construtor de Relatórios",
@@ -38,7 +39,7 @@ export function DashboardQuickActions() {
             icon: FileText,
             color: "text-purple-500",
             bg: "bg-purple-500/10",
-            permission: { resource: "cameraReports", action: "view" },
+            permission: REPORT_PERMISSIONS,
         },
         {
             title: "Logs de Operações",
@@ -54,7 +55,7 @@ export function DashboardQuickActions() {
     const actions = allActions.filter(
         (act) =>
             !act.permission ||
-            can(act.permission.resource, act.permission.action),
+            [act.permission].flat().some((p) => can(p.resource, p.action)),
     );
 
     return (

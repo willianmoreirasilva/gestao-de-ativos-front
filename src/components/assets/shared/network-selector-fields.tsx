@@ -2,6 +2,7 @@
 
 import { Keyboard, ListFilter } from "lucide-react";
 
+import { useCan } from "@/components/permission-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,12 +38,16 @@ export function NetworkSelectorFields({
     onNetworkChange,
     selectedIpId,
     onIpChange,
-    isManualMode,
+    isManualMode: isManualModeProp,
     setIsManualMode,
     manualIpValue,
     onManualIpChange,
     fieldErrors,
 }: NetworkSelectorFieldsProps) {
+    // Quem não vê redes (operador de impressoras) só digita o IP que a equipe
+    // de TI informou: sem listas de redes ou de IPs livres
+    const typedOnly = !useCan()("networks", "view");
+    const isManualMode = typedOnly || isManualModeProp;
     // 💡 Normalização e fallback seguro da propriedade vlanType
     const normalizedVlanType = (vlanType?.toUpperCase() || "") as VlanType;
     const validVlanType: VlanType = [
@@ -79,30 +84,32 @@ export function NetworkSelectorFields({
     return (
         <div className="space-y-4">
             {/* Botão Seletor de Modo */}
-            <div className="flex justify-end">
-                <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="text-[11px] h-auto p-0 text-zinc-500 dark:text-zinc-400 gap-1 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                    onClick={() => {
-                        setIsManualMode(!isManualMode);
-                        onNetworkChange("");
-                        onIpChange("");
-                        onManualIpChange("");
-                    }}
-                >
-                    {isManualMode ? (
-                        <>
-                            <ListFilter size={12} /> Usar sugestões da rede
-                        </>
-                    ) : (
-                        <>
-                            <Keyboard size={12} /> Digitar IP manualmente
-                        </>
-                    )}
-                </Button>
-            </div>
+            {!typedOnly && (
+                <div className="flex justify-end">
+                    <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="text-[11px] h-auto p-0 text-zinc-500 dark:text-zinc-400 gap-1 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                        onClick={() => {
+                            setIsManualMode(!isManualMode);
+                            onNetworkChange("");
+                            onIpChange("");
+                            onManualIpChange("");
+                        }}
+                    >
+                        {isManualMode ? (
+                            <>
+                                <ListFilter size={12} /> Usar sugestões da rede
+                            </>
+                        ) : (
+                            <>
+                                <Keyboard size={12} /> Digitar IP manualmente
+                            </>
+                        )}
+                    </Button>
+                </div>
+            )}
 
             {/* MODO MANUAL */}
             {isManualMode ? (
@@ -111,7 +118,9 @@ export function NetworkSelectorFields({
                         htmlFor="manualIp"
                         className="text-xs font-semibold text-zinc-700 dark:text-zinc-300"
                     >
-                        Digitar Endereço IPv4
+                        {typedOnly
+                            ? "Endereço IPv4 (informado pela equipe de TI)"
+                            : "Digitar Endereço IPv4"}
                     </Label>
                     <Input
                         id="manualIp"

@@ -8,6 +8,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
     ADMIN: "Administrador",
     USER: "Usuário",
     CAM_OPERATOR: "Operador de câmeras",
+    PRINTER_OPERATOR: "Operador de impressoras",
 };
 
 export const ROLE_BADGE_VARIANT: Record<UserRole, BadgeVariant> = {
@@ -15,6 +16,7 @@ export const ROLE_BADGE_VARIANT: Record<UserRole, BadgeVariant> = {
     ADMIN: "secondary",
     USER: "outline",
     CAM_OPERATOR: "outline",
+    PRINTER_OPERATOR: "outline",
 };
 
 // Espelham a política do backend (lib/permissions.ts). Servem apenas para a
