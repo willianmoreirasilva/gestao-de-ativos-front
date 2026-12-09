@@ -75,7 +75,7 @@ O padrão se repete para cada tipo `<tipo>`: `computers`, `printers`, `phones`, 
 | Caminho | Arquivo | Tipo | Papel | Dados |
 |---|---|---|---|---|
 | `/reports-audit` | `(painel)/reports-audit/page.tsx` | S | SUPERADM | `getReportsAuditDashboardAction` → `/api/reports/audit-dashboard` |
-| `/reports-audit/reports` | `reports-audit/reports/page.tsx` | S | SUPERADM, ADMIN, CAM_OPERATOR (só câmeras) | Construtor de relatórios: `getAssetReportAction` (`POST /api/reports/assets`) e opções de filtro |
+| `/reports-audit/reports` | `reports-audit/reports/page.tsx` | S | SUPERADM, ADMIN, CAM_OPERATOR (só câmeras), PRINTER_OPERATOR (só impressoras) | Construtor de relatórios: `getAssetReportAction` (`POST /api/reports/assets`) e opções de filtro |
 | `/reports-audit/audit-logs` | `reports-audit/audit-logs/page.tsx` | S | SUPERADM | `fetchAuditLogs` → `/api/audit-logs`, com filtros pela URL (`page`, `limit`, `action`, `entity`, `startDate`, `endDate`, `search`) |
 
 ### Usuários e perfil

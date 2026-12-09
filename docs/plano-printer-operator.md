@@ -1,5 +1,7 @@
 # Plano: papel PRINTER_OPERATOR
 
+**Status: concluído em 09/12/2026.** Etapas 1 a 4 feitas e testadas no navegador, com PRs abertos nos dois repositórios. A regra vigente e o histórico estão em `docs/permissoes.md`.
+
 ## Regras do PRINTER_OPERATOR
 
 - **Impressoras:** lista, detalhe, cria, edita e exclui.
