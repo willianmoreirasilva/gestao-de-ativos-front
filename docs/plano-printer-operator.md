@@ -17,6 +17,15 @@
 - **Relatórios:** só com filtro de tipos exatamente `["PRINTER"]`.
 - **Auditoria, usuários e opções de computador:** sem acesso.
 
+## Decisões
+
+- **Rede de impressoras:** não existe rede dedicada. Impressoras ficam na mesma
+  rede dos computadores (`GENERAL_DATA`), e o PRINTER_OPERATOR pode escolher
+  qualquer IP livre de `GENERAL_DATA`, como o USER. Não há novo tipo de rede nem
+  configuração extra; `GET /networks/available-ips` continua exigindo
+  `networks.view` (o operador recebe 403) e a escolha do IP é feita pelo
+  endereço digitado, validado no servidor. (Decidido em 2026-12-09.)
+
 ## Etapas
 
 Cada etapa termina com typecheck, test e lint; parar ao fim de cada uma e só
