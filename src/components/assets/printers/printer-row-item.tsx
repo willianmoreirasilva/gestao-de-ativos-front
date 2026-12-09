@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { deleteAssetAction } from "@/actions/assets/delete-asset.action";
 import { NotesPopover } from "@/components/assets/shared/notes-popover";
+import { Can } from "@/components/permission-provider";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import {
@@ -152,27 +153,29 @@ export function PrinterRowItem({ asset }: PrinterRowItemProps) {
                     )}
                 </TableCell>
 
-                {/* Conexão Switch */}
-                <TableCell className="py-3.5 hidden sm:table-cell">
-                    {asset.connectedToSwitch ? (
-                        <div className="flex flex-col text-xs">
-                            <span className="font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1">
-                                <Link2
-                                    size={12}
-                                    className="text-blue-500 shrink-0"
-                                />
-                                {asset.connectedToSwitch.model || "Switch"}
+                {/* Conexão Switch (o operador de impressoras não a vê) */}
+                <Can resource="networkDevices" action="view">
+                    <TableCell className="py-3.5 hidden sm:table-cell">
+                        {asset.connectedToSwitch ? (
+                            <div className="flex flex-col text-xs">
+                                <span className="font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1">
+                                    <Link2
+                                        size={12}
+                                        className="text-blue-500 shrink-0"
+                                    />
+                                    {asset.connectedToSwitch.model || "Switch"}
+                                </span>
+                                <span className="text-zinc-400 text-[10px] uppercase font-mono mt-0.5">
+                                    Porta {asset.switchPort || "N/A"}
+                                </span>
+                            </div>
+                        ) : (
+                            <span className="text-xs text-zinc-400 italic">
+                                Não Informado
                             </span>
-                            <span className="text-zinc-400 text-[10px] uppercase font-mono mt-0.5">
-                                Porta {asset.switchPort || "N/A"}
-                            </span>
-                        </div>
-                    ) : (
-                        <span className="text-xs text-zinc-400 italic">
-                            Não Informado
-                        </span>
-                    )}
-                </TableCell>
+                        )}
+                    </TableCell>
+                </Can>
 
                 {/* Alocação Operacional */}
                 <TableCell className="py-3.5 hidden sm:table-cell">

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { LocationItem } from "@/components/infra/locations/location-item";
 import { Pagination } from "@/components/pagination";
+import { Can } from "@/components/permission-provider";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,12 +54,14 @@ export default async function LocationsPage({ searchParams }: Props) {
             title="Locais e Prédios"
             leftSide={<BackButton fallbackUrl="/infra" />}
             rightSide={
-                <Link href="/infra/locations/add">
-                    <Button className="flex items-center gap-2 shadow-sm">
-                        <Plus size={16} />
-                        Novo Local
-                    </Button>
-                </Link>
+                <Can resource="locations" action="create">
+                    <Link href="/infra/locations/add">
+                        <Button className="flex items-center gap-2 shadow-sm">
+                            <Plus size={16} />
+                            Novo Local
+                        </Button>
+                    </Link>
+                </Can>
             }
         />
     );
@@ -72,6 +75,7 @@ export default async function LocationsPage({ searchParams }: Props) {
                     message="Nenhum local cadastrado até o momento."
                     label="Cadastrar Primeiro Local"
                     href="/infra/locations/add"
+                    permission={{ resource: "locations", action: "create" }}
                 />
             </div>
         );

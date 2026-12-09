@@ -73,16 +73,18 @@ export const DepartmentItem = ({ department }: Props) => {
 
             <TableCell className="w-24 text-right pr-4 py-3.5">
                 <div className="flex items-center justify-end gap-1">
-                    <Link href={`/infra/departments/${department.id}`}>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            title="Editar departamento"
-                        >
-                            <Edit size={16} />
-                        </Button>
-                    </Link>
+                    <Can resource="departments" action="update">
+                        <Link href={`/infra/departments/${department.id}`}>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                title="Editar departamento"
+                            >
+                                <Edit size={16} />
+                            </Button>
+                        </Link>
+                    </Can>
 
                     {/* Excluir: SUPERADM e ADMIN */}
                     <Can resource="departments" action="delete">

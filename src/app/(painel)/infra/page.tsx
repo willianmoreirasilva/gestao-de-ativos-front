@@ -4,11 +4,12 @@ import { CapacityChart } from "@/components/infra/dashboard/capactity-chart";
 import { DashboardHeader } from "@/components/infra/dashboard/header";
 import { ModuleShortcuts } from "@/components/infra/dashboard/module-shortcuts";
 import { StatsCards } from "@/components/infra/dashboard/stats-cards";
+import { RequirePermission } from "@/components/require-permission";
 import { fetchInfraDashboardData } from "@/services/infra-dashboard";
 
 export const metadata: Metadata = { title: "Infraestrutura & Redes" };
 
-export default async function InfraDashboardPage() {
+async function InfraDashboard() {
     const { data, error } = await fetchInfraDashboardData();
 
     if (error || !data) {
@@ -58,5 +59,19 @@ export default async function InfraDashboardPage() {
                 )}
             </div>
         </div>
+    );
+}
+
+// Painel de infraestrutura: sem acesso para o operador de impressoras (ele usa
+// Departamentos e Locais direto pelo menu)
+export default function InfraDashboardPage() {
+    return (
+        <RequirePermission
+            resource="networks"
+            action="view"
+            message="Você não tem acesso ao painel de infraestrutura."
+        >
+            <InfraDashboard />
+        </RequirePermission>
     );
 }

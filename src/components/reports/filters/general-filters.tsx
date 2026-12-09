@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import React, { useMemo } from "react";
 
+import { useCan } from "@/components/permission-provider";
 import { ComboboxSearch } from "@/components/ui/combobox-search";
 import { cn } from "@/lib/utils";
 import { ReportOptions } from "@/types/report-options";
@@ -70,6 +71,9 @@ export function GeneralFilters({
         [options?.locations],
     );
 
+    // O operador de impressoras não filtra por rede nem por switch (a API
+    // recusa esses filtros para ele)
+    const showNetworkFilters = useCan()("networks", "view");
     const networkOptions = useMemo(
         () =>
             (options?.networks || []).map((n) => ({
@@ -188,46 +192,50 @@ export function GeneralFilters({
                     />
                 </div>
 
-                <div>
-                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
-                        Rede / Sub-rede
-                    </label>
-                    <ComboboxSearch
-                        options={networkOptions}
-                        value={networkId}
-                        onChange={onNetworkIdChange}
-                        placeholder="Todas as Redes"
-                        searchPlaceholder="Buscar rede..."
-                        emptyMessage="Nenhuma rede encontrada."
-                    />
-                </div>
-
-                <div>
-                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
-                        Switch Concentrador
-                    </label>
-                    <ComboboxSearch
-                        options={switchOptions}
-                        value={connectedToSwitchId}
-                        onChange={onConnectedToSwitchIdChange}
-                        placeholder="Todos os Switches"
-                        searchPlaceholder="Buscar switch..."
-                        emptyMessage="Nenhum switch encontrado."
-                    />
-                    {connectedToSwitchId && (
-                        <label className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={includeCascade}
-                                onChange={(e) =>
-                                    onIncludeCascadeChange(e.target.checked)
-                                }
-                                className="h-3.5 w-3.5 accent-primary"
-                            />
-                            Incluir ativos em cascata
+                {showNetworkFilters && (
+                    <div>
+                        <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
+                            Rede / Sub-rede
                         </label>
-                    )}
-                </div>
+                        <ComboboxSearch
+                            options={networkOptions}
+                            value={networkId}
+                            onChange={onNetworkIdChange}
+                            placeholder="Todas as Redes"
+                            searchPlaceholder="Buscar rede..."
+                            emptyMessage="Nenhuma rede encontrada."
+                        />
+                    </div>
+                )}
+
+                {showNetworkFilters && (
+                    <div>
+                        <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
+                            Switch Concentrador
+                        </label>
+                        <ComboboxSearch
+                            options={switchOptions}
+                            value={connectedToSwitchId}
+                            onChange={onConnectedToSwitchIdChange}
+                            placeholder="Todos os Switches"
+                            searchPlaceholder="Buscar switch..."
+                            emptyMessage="Nenhum switch encontrado."
+                        />
+                        {connectedToSwitchId && (
+                            <label className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={includeCascade}
+                                    onChange={(e) =>
+                                        onIncludeCascadeChange(e.target.checked)
+                                    }
+                                    className="h-3.5 w-3.5 accent-primary"
+                                />
+                                Incluir ativos em cascata
+                            </label>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

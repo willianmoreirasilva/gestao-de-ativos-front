@@ -128,16 +128,18 @@ export function LocationItem({ location }: Props) {
             {/* Coluna de Ações */}
             <TableCell className="w-24 py-3.5 text-right">
                 <div className="flex items-center justify-end gap-1">
-                    <Link href={`/infra/locations/edit/${location.id}`}>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted"
-                            title="Editar local"
-                        >
-                            <Edit size={15} />
-                        </Button>
-                    </Link>
+                    <Can resource="locations" action="update">
+                        <Link href={`/infra/locations/edit/${location.id}`}>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted"
+                                title="Editar local"
+                            >
+                                <Edit size={15} />
+                            </Button>
+                        </Link>
+                    </Can>
 
                     {/* Excluir: SUPERADM e ADMIN */}
                     <Can resource="locations" action="delete">

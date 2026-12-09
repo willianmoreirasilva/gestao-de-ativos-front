@@ -31,16 +31,17 @@ export function DashboardClientView({
             {/* KPIs Principais */}
             <DashboardKpiCards
                 totalAssets={totalAssets}
-                totalNetworks={infra.summary.totalNetworks}
-                totalDepartments={infra.summary.totalDepartments}
-                totalLocations={infra.summary.totalLocations}
+                totalNetworks={infra?.summary.totalNetworks}
+                totalDepartments={infra?.summary.totalDepartments}
+                totalLocations={infra?.summary.totalLocations}
+                totalAssetsTitle={infra ? undefined : "Total de Impressoras"}
             />
 
             {/* Ações Rápidas e Atalhos */}
             <DashboardQuickActions />
 
             {/* Seção Retrátil: Utilização por Rede (só para quem vê o uso de IPs) */}
-            {infra.summary.totalIpsInUse !== null && (
+            {infra && infra.summary.totalIpsInUse !== null && (
                 <div className="space-y-3">
                     <div className="flex items-center justify-between border-b border-border/40 pb-2">
                         <Button

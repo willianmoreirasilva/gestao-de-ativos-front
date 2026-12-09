@@ -26,6 +26,7 @@ import {
     Zap,
 } from "lucide-react";
 
+import { type Permission, REPORT_PERMISSIONS } from "@/lib/permission-check";
 import type { Action, Resource } from "@/lib/permissions";
 
 export type MenuItem = {
@@ -33,7 +34,8 @@ export type MenuItem = {
     url?: string;
     icon: React.ElementType;
     // Permissão da matriz (lib/permissions.ts) exigida para exibir o item
-    permission?: { resource: Resource; action: Action };
+    // (uma ou mais; basta ter uma)
+    permission?: Permission | readonly Permission[];
     isQuickSearch?: boolean; // Dispara a Command Palette (modal)
     shortcut?: string;
 };
@@ -58,12 +60,14 @@ export const sidebarMenuConfig: GroupMenu[] = [
                 title: "Visão Geral de IPs",
                 url: "/dashboard/overview",
                 icon: PanelsTopLeft,
+                permission: { resource: "ipFree", action: "view" },
             },
         ],
     },
     {
         title: "Infraestrutura & Redes",
         url: "/infra",
+        urlPermission: { resource: "networks", action: "view" },
         icon: Layers,
         items: [
             {
@@ -101,7 +105,7 @@ export const sidebarMenuConfig: GroupMenu[] = [
                 title: "Impressoras",
                 url: "/assets/printers",
                 icon: Printer,
-                permission: { resource: "assets", action: "view" },
+                permission: { resource: "printers", action: "view" },
             },
             {
                 title: "Telefonia VoIP",
@@ -152,7 +156,7 @@ export const sidebarMenuConfig: GroupMenu[] = [
                 title: "Construtor de Relatórios",
                 url: "/reports-audit/reports",
                 icon: LayoutGrid, // ou SlidersHorizontal
-                permission: { resource: "cameraReports", action: "view" },
+                permission: REPORT_PERMISSIONS,
             },
 
             {

@@ -83,12 +83,18 @@ async function Reports({ searchParams }: Props) {
         });
     }
 
-    // Tipos Selecionados. Sem relatório geral (CAM_OPERATOR), o relatório
-    // é sempre só de câmeras; a API recusa qualquer outro tipo
+    // Tipos Selecionados. Sem relatório geral, o relatório é sempre de um só
+    // tipo (CAM_OPERATOR: câmeras; PRINTER_OPERATOR: impressoras); a API
+    // recusa qualquer outro
     const { data: profile } = await userService.getMyProfile();
     const typesParam = can(profile?.role, "reports", "view")
         ? params.types
-        : "CAMERA";
+        : can(profile?.role, "printerReports", "view")
+          ? "PRINTER"
+          : "CAMERA";
+    // Quem não vê redes nem switches não filtra por eles
+    const seesNetworks = can(profile?.role, "networks", "view");
+    const seesGeneralOptions = can(profile?.role, "assets", "view");
     if (typesParam) {
         const typesList = typesParam.split(",").filter(Boolean);
         if (typesList.length > 0) {
@@ -115,14 +121,14 @@ async function Reports({ searchParams }: Props) {
             value: params.locationId,
         });
     }
-    if (params.networkId) {
+    if (seesNetworks && params.networkId) {
         filters.push({
             field: "networkId",
             operator: "eq",
             value: params.networkId,
         });
     }
-    if (params.connectedToSwitchId) {
+    if (seesNetworks && params.connectedToSwitchId) {
         filters.push({
             field: "connectedToSwitchId",
             operator: "eq",
@@ -269,7 +275,9 @@ async function Reports({ searchParams }: Props) {
         limit,
         // A cascata só faz sentido com um switch escolhido
         includeCascade: Boolean(
-            params.connectedToSwitchId && params.cascade === "1",
+            seesNetworks &&
+            params.connectedToSwitchId &&
+            params.cascade === "1",
         ),
     };
 
@@ -292,26 +300,40 @@ async function Reports({ searchParams }: Props) {
             console.error("❌ Erro ao buscar Localidades:", err);
             return { data: [] };
         }),
-        networkService.getNetworks().catch((err) => {
-            console.error("❌ Erro ao buscar Redes:", err);
-            return { data: [] };
-        }),
-        optionsService.getProcessors().catch((err) => {
-            console.error("❌ Erro ao buscar Processadores:", err);
-            return { data: [] };
-        }),
-        optionsService.getOperatingSystems().catch((err) => {
-            console.error("❌ Erro ao buscar SOs:", err);
-            return { data: [] };
-        }),
-        optionsService.getDisks().catch((err) => {
-            console.error("❌ Erro ao buscar Discos:", err);
-            return { data: [] };
-        }),
-        switchService.getSwitches({ page: 1, limit: 100 }).catch((err) => {
-            console.error("❌ Erro ao buscar Switches:", err);
-            return { data: [] };
-        }),
+        // Opções de rede, switch e computador: só para quem as enxerga (o
+        // operador de impressoras recebe 403 nelas)
+        seesNetworks
+            ? networkService.getNetworks().catch((err) => {
+                  console.error("❌ Erro ao buscar Redes:", err);
+                  return { data: [] };
+              })
+            : { data: [] },
+        seesGeneralOptions
+            ? optionsService.getProcessors().catch((err) => {
+                  console.error("❌ Erro ao buscar Processadores:", err);
+                  return { data: [] };
+              })
+            : { data: [] },
+        seesGeneralOptions
+            ? optionsService.getOperatingSystems().catch((err) => {
+                  console.error("❌ Erro ao buscar SOs:", err);
+                  return { data: [] };
+              })
+            : { data: [] },
+        seesGeneralOptions
+            ? optionsService.getDisks().catch((err) => {
+                  console.error("❌ Erro ao buscar Discos:", err);
+                  return { data: [] };
+              })
+            : { data: [] },
+        seesNetworks
+            ? switchService
+                  .getSwitches({ page: 1, limit: 100 })
+                  .catch((err) => {
+                      console.error("❌ Erro ao buscar Switches:", err);
+                      return { data: [] };
+                  })
+            : { data: [] },
     ]);
 
     const options: ReportOptions = {
@@ -380,12 +402,14 @@ async function Reports({ searchParams }: Props) {
     );
 }
 
-// Relatórios: SUPERADM e ADMIN (gerais) e CAM_OPERATOR (só câmeras)
+// Relatórios: SUPERADM e ADMIN (gerais), CAM_OPERATOR (só câmeras) e
+// PRINTER_OPERATOR (só impressoras)
 export default function ReportsPage(props: Props) {
     return (
         <RequirePermission
             resource="cameraReports"
             action="view"
+            anyOf={[{ resource: "printerReports", action: "view" }]}
             message="Você não tem permissão para gerar relatórios."
         >
             <Reports {...props} />

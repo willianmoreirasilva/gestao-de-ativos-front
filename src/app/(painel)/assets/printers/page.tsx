@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PrinterRowItem } from "@/components/assets/printers/printer-row-item";
 import { AssetFilters } from "@/components/assets/shared/asset-filters";
 import { Pagination } from "@/components/pagination";
+import { Can } from "@/components/permission-provider";
 import { Button } from "@/components/ui/button";
 import {
     Table,
@@ -99,9 +100,11 @@ export default async function PrintersPage({ searchParams }: PageProps) {
                                 <TableHead className="text-xs font-bold text-zinc-500 uppercase tracking-wider py-3.5">
                                     Endereço IP
                                 </TableHead>
-                                <TableHead className="text-xs font-bold text-zinc-500 uppercase tracking-wider py-3.5 hidden sm:table-cell">
-                                    Conexão Switch
-                                </TableHead>
+                                <Can resource="networkDevices" action="view">
+                                    <TableHead className="text-xs font-bold text-zinc-500 uppercase tracking-wider py-3.5 hidden sm:table-cell">
+                                        Conexão Switch
+                                    </TableHead>
+                                </Can>
                                 <TableHead className="text-xs font-bold text-zinc-500 uppercase tracking-wider py-3.5 hidden sm:table-cell">
                                     Alocação
                                 </TableHead>

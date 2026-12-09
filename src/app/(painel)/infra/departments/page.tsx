@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { DepartmentItem } from "@/components/infra/departments/department-item";
 import { Pagination } from "@/components/pagination";
+import { Can } from "@/components/permission-provider";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,12 +56,14 @@ export default async function DepartmentPage({ searchParams }: Props) {
             title="Departamentos"
             leftSide={<BackButton />}
             rightSide={
-                <Link href="/infra/departments/add">
-                    <Button className="flex items-center gap-2 shadow-sm">
-                        <Plus size={16} />
-                        Novo Departamento
-                    </Button>
-                </Link>
+                <Can resource="departments" action="create">
+                    <Link href="/infra/departments/add">
+                        <Button className="flex items-center gap-2 shadow-sm">
+                            <Plus size={16} />
+                            Novo Departamento
+                        </Button>
+                    </Link>
+                </Can>
             }
         />
     );
@@ -74,6 +77,7 @@ export default async function DepartmentPage({ searchParams }: Props) {
                     message="Nenhum departamento cadastrado até o momento."
                     label="Cadastrar Primeiro Departamento"
                     href="/infra/departments/add"
+                    permission={{ resource: "departments", action: "create" }}
                 />
             </div>
         );

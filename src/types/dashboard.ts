@@ -49,7 +49,8 @@ export type AuditDashboardData = {
 };
 
 export type ExecutiveDashboardData = {
-    infra: InfraDashboardData;
+    // null para quem não vê redes (PRINTER_OPERATOR): só o total de ativos
+    infra: InfraDashboardData | null;
     totalAssets: number;
     // null para quem não pode ver a auditoria (só o SUPERADM vê)
     audit: AuditDashboardData | null;

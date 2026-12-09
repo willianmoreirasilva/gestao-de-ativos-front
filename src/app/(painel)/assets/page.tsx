@@ -94,7 +94,8 @@ export default async function AssetsDashboardPage() {
     }
 
     const totalAssets = data.summary.totalAssets || 0;
-    const totalDepartments = data.summary.totalDepartments || 0;
+    // null: a role não vê departamentos (PRINTER_OPERATOR)
+    const totalDepartments = data.summary.totalDepartments ?? null;
     const assetsByType = data.assetsByType || [];
 
     return (
@@ -159,24 +160,26 @@ export default async function AssetsDashboardPage() {
                     </CardContent>
                 </Card>
 
-                <Card className="bg-card border-border/80 shadow-xs transition-colors sm:col-span-2 lg:col-span-1">
-                    <CardHeader className="flex flex-row items-center justify-between pb-3">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                            Setores Atendidos
-                        </CardTitle>
-                        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                            <Building2 className="h-5 w-5" />
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-1">
-                        <div className="text-4xl font-black text-foreground">
-                            {totalDepartments}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            Departamentos com ativos vinculados
-                        </p>
-                    </CardContent>
-                </Card>
+                {totalDepartments !== null && (
+                    <Card className="bg-card border-border/80 shadow-xs transition-colors sm:col-span-2 lg:col-span-1">
+                        <CardHeader className="flex flex-row items-center justify-between pb-3">
+                            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Setores Atendidos
+                            </CardTitle>
+                            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <Building2 className="h-5 w-5" />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-1">
+                            <div className="text-4xl font-black text-foreground">
+                                {totalDepartments}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Departamentos com ativos vinculados
+                            </p>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
 
             {/* Categorias de Ativos */}

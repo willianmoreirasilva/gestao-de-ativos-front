@@ -18,8 +18,13 @@ export const dashboardService = {
             // roles o dashboard é montado sem ele
             const canSeeAudit = can(role, "auditLogs", "view");
 
+            // Quem não vê redes (PRINTER_OPERATOR) não tem o painel de infra
+            const canSeeInfra = can(role, "networks", "view");
+
             const [infraRes, statsRes, auditRes] = await Promise.all([
-                api.get("/api/infra-dashboard"),
+                canSeeInfra
+                    ? api.get("/api/infra-dashboard")
+                    : Promise.resolve(null),
                 // Total de ativos já filtrado pelo backend conforme a role
                 api.get("/api/dashboard/stats"),
                 canSeeAudit
@@ -29,7 +34,7 @@ export const dashboardService = {
 
             return {
                 data: {
-                    infra: infraRes.data.data,
+                    infra: infraRes?.data.data ?? null,
                     totalAssets: statsRes.data.data.summary.totalAssets,
                     audit: auditRes?.data.data ?? null,
                 },
