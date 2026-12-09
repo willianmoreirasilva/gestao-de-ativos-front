@@ -1,0 +1,52 @@
+# Plano: papel PRINTER_OPERATOR
+
+## Regras do PRINTER_OPERATOR
+
+- **Impressoras:** lista, detalhe, cria, edita e exclui.
+- **Outros ativos:** não vê nenhum. URL direta responde 404; lista, busca e
+  dashboard não os trazem. O dashboard mostra só números de impressoras.
+- **Departamentos e locais:** só visualiza (não cria, não edita, não exclui);
+  seleciona-os no cadastro da impressora.
+- **Redes:** sem acesso (`networks.view` negado), inclusive a VLAN de câmeras.
+- **IP:** escolhe um IP livre no cadastro da impressora (o servidor trava o IP,
+  como no USER). Sem "Encontrar IPs livres", sem Visão Geral de IPs, sem
+  reservas. Não vê quem usa um IP ocupado.
+- **Switch e porta:** não vê nem escolhe; o back recusa `switchId` e
+  `switchPort` nas mutações dele. Ao editar uma impressora já ligada, os
+  valores são mantidos.
+- **Relatórios:** só com filtro de tipos exatamente `["PRINTER"]`.
+- **Auditoria, usuários e opções de computador:** sem acesso.
+
+## Etapas
+
+Cada etapa termina com typecheck, test e lint; parar ao fim de cada uma e só
+commitar com autorização.
+
+1. **Base de permissões (back e front, cópia idêntica):** enum
+   `PRINTER_OPERATOR` com migration `ADD VALUE`; recurso `printers`
+   (`assetResource("PRINTER")`); `assets` exclui o novo papel; recurso
+   `printerReports`; sem `networks`, `ipUsage`, `ipReservations`, `ipFree`,
+   `networkDevices`; departamentos e locais só `view`; teste da matriz com 5
+   papéis.
+2. **Back, visibilidade e rotas:** `assetVisibilityWhere` vira regra de
+   inclusão (tipos visíveis do papel) aplicada em listagem, busca,
+   `dashboard.service`, relações de IP e infra-dashboard; `POST /reports/assets`
+   restrito a `["PRINTER"]`; rotas de rede, IP e switch com 403;
+   `GET /networks/available-ips` só com a rede de impressoras; recusar
+   `switchId` e `switchPort`; testes unitários e de integração.
+3. **Front:** `user-roles.ts` e schemas de convite ("Operador de
+   impressoras"); menu só com Impressoras, Relatórios e Dashboard;
+   `RequirePermission` e `proxy.ts` nas páginas de outros ativos, redes e IPs;
+   formulário e detalhe da impressora sem switch e porta; departamentos e
+   locais sem botões de criar, editar e excluir; Consulta Rápida e Construtor
+   de Relatórios só com impressoras.
+4. **Teste real e documentação:** build de produção, back compilado, usuário
+   temporário no banco de testes, por API e navegador. `docs/permissoes.md`
+   com a regra atual no topo e seção "Histórico"; regra no `CLAUDE.md` de que
+   toda mudança de permissão atualiza esse arquivo no mesmo PR. Parar para
+   testar no navegador antes de abrir os PRs.
+
+## Organização
+
+Um PR no back (para a `dev`) e um no front (para a `main`), um commit por
+etapa, abertos só no fim da etapa 4.
