@@ -26,6 +26,19 @@
   `networks.view` (o operador recebe 403) e a escolha do IP é feita pelo
   endereço digitado, validado no servidor. (Decidido em 2026-12-09.)
 
+- **Cadastro de IP do operador:** a equipe de TI informa o IP correto e o
+  operador só o digita; o formulário dele tem apenas o campo de IP digitado
+  (sem select e sem listas). O back recusa com mensagens específicas, sem
+  revelar quem usa o IP nem dados da rede, e o front mostra a mensagem no
+  próprio campo de IP:
+  - formato inválido: "IP inválido" (400);
+  - IP inexistente ou fora das redes permitidas para impressora: "Este IP não
+    pertence a uma rede permitida para impressoras. Confirme o IP com a equipe
+    de TI" (409);
+  - IP já em uso ou reservado: "O IP X já está em uso. Confirme o IP com a
+    equipe de TI" (409).
+  (Decidido em 2026-12-09; não haverá endpoint de IPs livres para o operador.)
+
 ## Etapas
 
 Cada etapa termina com typecheck, test e lint; parar ao fim de cada uma e só
