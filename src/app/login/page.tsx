@@ -12,13 +12,18 @@ import { authClient } from "@/lib/auth-client";
 import { loginErrorMessage } from "@/lib/auth-errors";
 
 type Props = {
-    searchParams: Promise<{ convite?: string; email?: string }>;
+    searchParams: Promise<{
+        convite?: string;
+        senha?: string;
+        email?: string;
+    }>;
 };
 
 export default function LoginPage({ searchParams }: Props) {
     const router = useRouter();
     const params = use(searchParams);
     const inviteAccepted = params.convite === "aceito";
+    const passwordReset = params.senha === "redefinida";
     const [email, setEmail] = useState(params.email ?? "");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -71,6 +76,15 @@ export default function LoginPage({ searchParams }: Props) {
                         NetManager
                     </h1>
                 </div>
+
+                {passwordReset && (
+                    <div
+                        role="status"
+                        className="rounded-lg bg-emerald-50 p-3 text-xs font-medium text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 text-center"
+                    >
+                        Senha redefinida com sucesso. Entre com a nova senha.
+                    </div>
+                )}
 
                 {inviteAccepted && (
                     <div

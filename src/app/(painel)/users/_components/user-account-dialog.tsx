@@ -8,11 +8,16 @@ import {
     deactivateUserAction,
     deleteUserAction,
     reactivateUserAction,
+    requestPasswordResetAction,
 } from "@/actions/users";
 import { ConfirmDeleteDialog } from "@/components/users/confirm-delete-dialog";
 import type { UserListItem } from "@/types/user";
 
-export type UserAccountAction = "deactivate" | "reactivate" | "delete";
+export type UserAccountAction =
+    | "deactivate"
+    | "reactivate"
+    | "resetPassword"
+    | "delete";
 
 const CONFIG: Record<
     UserAccountAction,
@@ -45,6 +50,19 @@ const CONFIG: Record<
         confirmLabel: "Reativar acesso",
         pendingLabel: "Reativando...",
     },
+    resetPassword: {
+        run: requestPasswordResetAction,
+        title: "Redefinir a senha?",
+        description: (name) => (
+            <>
+                Enviaremos para o e-mail de {name} um link para criar uma nova
+                senha. O link vale por 1 hora e só pode ser usado uma vez. As
+                sessões abertas dele serão encerradas agora.
+            </>
+        ),
+        confirmLabel: "Enviar link",
+        pendingLabel: "Enviando...",
+    },
     delete: {
         run: deleteUserAction,
         title: "Excluir esta conta?",
@@ -67,7 +85,7 @@ type Props = {
     onOpenChange: (open: boolean) => void;
 };
 
-// Confirmação de desativar, reativar ou excluir a conta de um usuário
+// Confirmação de desativar, reativar, redefinir a senha ou excluir a conta de um usuário
 export function UserAccountDialog({ user, action, open, onOpenChange }: Props) {
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);

@@ -17,7 +17,8 @@
 | Caminho | Arquivo | Tipo | Observação |
 |---|---|---|---|
 | `/` | `src/app/page.tsx` | S | `redirect("/dashboard")` |
-| `/login` | `src/app/login/page.tsx` | C | Login com `authClient.signIn.email`. Lê `?convite=aceito&email=` |
+| `/login` | `src/app/login/page.tsx` | C | Login com `authClient.signIn.email`. Lê `?convite=aceito&email=` e `?senha=redefinida` |
+| `/reset-password` | `src/app/reset-password/page.tsx` | S | Link de redefinição enviado pelo SUPERADM: `?token=` mostra `ResetPasswordForm` (C, `authClient.resetPassword`); `?error=` (link vencido ou já usado) mostra a mensagem. Ver `docs/plano-reset-senha.md` |
 | `/accept-invite` | `src/app/accept-invite/page.tsx` | S | Valida `?token=` (`userService.getInvitation`) e mostra `AcceptInviteForm` (C) |
 
 ## Painel: route group `(painel)`

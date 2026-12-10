@@ -40,6 +40,15 @@ export function extractApiError(
         };
     }
 
+    if (status === 415) {
+        // O texto do back ("Unsupported Media Type") é técnico e em inglês
+        return {
+            message:
+                "O servidor recusou o formato da requisição. Tente novamente; se continuar, avise a equipe de TI.",
+            status,
+        };
+    }
+
     const data: unknown = error.response.data;
     const apiMessage =
         data && typeof data === "object"

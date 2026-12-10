@@ -48,6 +48,16 @@ export function canReactivate(actor: Actor, target: Target): boolean {
     );
 }
 
+// Redefinir senha vale para qualquer role (inclusive SUPERADM), mas não para a
+// própria conta nem para conta inativa
+export function canResetPassword(actor: Actor, target: Target): boolean {
+    return (
+        can(actor.role, "users", "update") &&
+        actor.id !== target.id &&
+        target.isActive
+    );
+}
+
 export function canDeleteUser(actor: Actor, target: Target): boolean {
     return can(actor.role, "users", "delete") && actor.id !== target.id;
 }

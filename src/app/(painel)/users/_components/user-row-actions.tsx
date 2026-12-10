@@ -1,6 +1,7 @@
 "use client";
 
 import {
+    KeyRound,
     MoreHorizontal,
     ShieldCheck,
     Trash2,
@@ -22,6 +23,7 @@ import {
     canDeactivate,
     canDeleteUser,
     canReactivate,
+    canResetPassword,
 } from "@/lib/user-roles";
 import type { UserRole } from "@/schemas/user";
 import type { UserListItem } from "@/types/user";
@@ -55,8 +57,15 @@ export function UserRowActions({
     const allowDeactivate = canDeactivate(actor, user);
     const allowReactivate = canReactivate(actor, user);
     const allowDelete = canDeleteUser(actor, user);
+    const allowReset = canResetPassword(actor, user);
 
-    if (!allowRole && !allowDeactivate && !allowReactivate && !allowDelete) {
+    if (
+        !allowRole &&
+        !allowDeactivate &&
+        !allowReactivate &&
+        !allowReset &&
+        !allowDelete
+    ) {
         return <span className="sr-only">Nenhuma ação disponível</span>;
     }
 
@@ -85,6 +94,15 @@ export function UserRowActions({
                             Alterar função
                         </DropdownMenuItem>
                     )}
+                    {allowReset && (
+                        <DropdownMenuItem
+                            className="cursor-pointer gap-2"
+                            onSelect={() => setAccountAction("resetPassword")}
+                        >
+                            <KeyRound size={14} />
+                            Redefinir senha
+                        </DropdownMenuItem>
+                    )}
                     {allowReactivate && (
                         <DropdownMenuItem
                             className="cursor-pointer gap-2"
@@ -94,7 +112,7 @@ export function UserRowActions({
                             Reativar acesso
                         </DropdownMenuItem>
                     )}
-                    {(allowRole || allowReactivate) &&
+                    {(allowRole || allowReactivate || allowReset) &&
                         (allowDeactivate || allowDelete) && (
                             <DropdownMenuSeparator />
                         )}
