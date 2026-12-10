@@ -5,6 +5,7 @@ export type AuditAction =
     | "LOGIN"
     | "LOGOUT"
     | "VIEW_SECRET"
+    | "PASSWORD_RESET"
     | "EXPORT"
     | string;
 

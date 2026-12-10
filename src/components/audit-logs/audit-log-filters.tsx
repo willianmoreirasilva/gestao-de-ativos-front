@@ -11,6 +11,7 @@ const ACTIONS = [
     { label: "Login", value: "LOGIN" },
     { label: "Logout", value: "LOGOUT" },
     { label: "Revelou senha", value: "VIEW_SECRET" },
+    { label: "Redefiniu senha", value: "PASSWORD_RESET" },
 ];
 
 const ENTITY_OPTIONS = [

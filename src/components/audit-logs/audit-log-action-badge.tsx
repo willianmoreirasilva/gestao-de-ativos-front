@@ -43,6 +43,11 @@ export function AuditLogActionBadge({ action }: AuditLogActionBadgeProps) {
                 "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20";
             label = "Revelou senha";
             break;
+        case "PASSWORD_RESET":
+            variantClasses =
+                "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20";
+            label = "Redefiniu senha";
+            break;
         case "EXPORT":
             variantClasses =
                 "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20";

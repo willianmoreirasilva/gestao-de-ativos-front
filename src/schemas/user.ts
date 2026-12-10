@@ -69,6 +69,20 @@ export const acceptInvitationSchema = z
         path: ["confirmPassword"],
     });
 
+export const resetPasswordSchema = z
+    .object({
+        newPassword: z
+            .string()
+            .min(8, "A senha deve ter pelo menos 8 caracteres")
+            .max(128, "A senha deve ter no máximo 128 caracteres"),
+        confirmPassword: z.string().min(1, "Confirme a senha"),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+        message: "As senhas não coincidem",
+        path: ["confirmPassword"],
+    });
+
+export type ResetPasswordInput = z.input<typeof resetPasswordSchema>;
 export type InviteUserInput = z.input<typeof inviteUserSchema>;
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

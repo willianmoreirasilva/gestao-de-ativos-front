@@ -34,7 +34,7 @@ A documentação completa está em `docs/` (índice: `docs/README.md`). Problema
 | O quê | Onde |
 |---|---|
 | Rotas do painel (exigem login) | `src/app/(painel)/` |
-| Rotas públicas | `src/app/login` e `src/app/accept-invite` |
+| Rotas públicas | `src/app/login`, `src/app/accept-invite` e `src/app/reset-password` |
 | Redirecionamento sem cookie | `src/proxy.ts` (substitui o `middleware.ts` no Next 16) |
 | Layout autenticado | `(painel)/layout.tsx` (busca `/api/users/me`) e `components/painel-shell.tsx` |
 | Leitura no servidor | `src/services/*`, via `getServerApi()` (`src/lib/server-api.ts`, repassa o cookie) |

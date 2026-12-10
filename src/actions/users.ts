@@ -118,8 +118,40 @@ export async function deactivateUserAction(
     }
 }
 
-// PATCH/DELETE sem corpo: o Fastify rejeita Content-Type JSON vazio
-const NO_BODY = { headers: { "Content-Type": undefined } };
+// POST/PATCH/DELETE sem corpo: o Fastify rejeita Content-Type JSON vazio. Com
+// `undefined` o axios põe application/x-www-form-urlencoded em POST e PATCH
+// (o Fastify responde 415); só `false` tira o cabeçalho de vez.
+const NO_BODY = { headers: { "Content-Type": false as const } };
+
+export async function requestPasswordResetAction(
+    userId: string,
+): Promise<UserActionResult> {
+    try {
+        const api = await getServerApi();
+        const response = await api.post(
+            `/api/users/${encodeURIComponent(userId)}/reset-password`,
+            undefined,
+            NO_BODY,
+        );
+
+        revalidatePath("/users");
+        return {
+            success: true,
+            message: readMessage(
+                response.data,
+                "Link de redefinição enviado por e-mail.",
+            ),
+        };
+    } catch (error) {
+        return {
+            success: false,
+            error: extractApiError(
+                error,
+                "Não foi possível enviar o link de redefinição.",
+            ).message,
+        };
+    }
+}
 
 export async function reactivateUserAction(
     userId: string,

@@ -37,6 +37,22 @@ No front, a mensagem aparece no próprio campo de IP. Detalhes e decisões: `doc
 
 **Efeito nas outras roles:** nenhuma. Impressoras passaram a ter recurso próprio (`printers`, aberto a todas as roles) e `assets` ficou sem o PRINTER_OPERATOR; para as demais roles o acesso é o mesmo de antes.
 
+## Regra atual: redefinir a senha de um usuário
+
+Ação nova dentro de `users.update` (a matriz **não muda**): só o SUPERADM redefine a senha de outro usuário, pelo menu de ações de `/users` ("Redefinir senha"). Não existe "esqueci a senha" no login.
+
+| Regra | Valor |
+|---|---|
+| Quem pode | SUPERADM (`users.update`); ADMIN, USER, CAM_OPERATOR e PRINTER_OPERATOR recebem 403 |
+| Quem pode ser redefinido | qualquer role, **inclusive outro SUPERADM** (o link vai para o e-mail dele); não vale para a própria conta (400), para usuário inativo (400) nem excluído (404) |
+| Como | `POST /api/users/:id/reset-password` envia ao usuário um link de uso único, válido por 1 hora, para `/reset-password` (página pública) |
+| Sessões | encerradas nos dois momentos: quando o SUPERADM pede e quando o usuário conclui a troca |
+| Auditoria | ação `PASSWORD_RESET`: um registro ao pedir (quem pediu, de quem, quando, método `EMAIL_LINK`) e outro ao concluir; nunca grava o token nem a senha |
+| Rota pública do Better Auth | `/api/auth/request-password-reset` responde 403 para qualquer chamada externa |
+| Falha de SMTP | o endpoint responde 503 e o SUPERADM vê o erro no diálogo; o link criado é removido |
+
+Plano e decisões: `docs/plano-reset-senha.md`. Código: `canResetPassword` em `src/lib/user-roles.ts` (só UX; a API autoriza) e `back:src/services/user.service.ts` (`requestPasswordReset`).
+
 ## 1. Matriz de permissões oficial
 
 Roles: SUPERADMIN, ADMIN, CAM_OPERATOR, USER
@@ -484,3 +500,12 @@ Cada mudança de permissão ganha uma entrada, da mais recente para a mais antig
   - front: menu, guardas de página, formulário e detalhe da impressora só com o campo de IP, relatórios fixos em impressoras.
 - **Decisões:** impressoras ficam na mesma rede dos computadores (`GENERAL_DATA`); não há endpoint de IPs livres para o operador; as mensagens de IP errado são específicas, mas sem dados da rede.
 - **Branches:** `feat/printer-operator` nos dois repositórios.
+
+### 09/12/2026: redefinição de senha pelo SUPERADM
+- **Motivo:** usuário que esquece a senha precisa de um caminho seguro sem "esqueci a senha" público no login.
+- **O que mudou:**
+  - nova ação dentro de `users.update`, sem mudança na matriz nem em `permissions.ts`;
+  - back: `POST /api/users/:id/reset-password`, e-mail com o nome do SUPERADM, validade de 1 hora e aviso para procurar a TI; `/api/auth/request-password-reset` recusado no hook; novo valor `PASSWORD_RESET` no enum de auditoria (migration `ADD VALUE`);
+  - front: item "Redefinir senha" em `/users`, página pública `/reset-password` e o novo rótulo na auditoria.
+- **Correção junto:** a ação "Reativar acesso" mandava `Content-Type` form-urlencoded (415 no back); corrigida no mesmo PR.
+- **Decisões:** sessões encerradas ao pedir e ao concluir; SUPERADM pode redefinir outro SUPERADM; a opção B (senha temporária com troca obrigatória) ficou para depois.

@@ -15,7 +15,8 @@ export interface AuditDashboardStatsResponse {
             | "DELETE"
             | "LOGIN"
             | "LOGOUT"
-            | "VIEW_SECRET";
+            | "VIEW_SECRET"
+            | "PASSWORD_RESET";
         entity: string;
         entityId: string;
         details?: Record<string, unknown> | null;
