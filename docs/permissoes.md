@@ -53,6 +53,21 @@ Ação nova dentro de `users.update` (a matriz **não muda**): só o SUPERADM re
 
 Plano e decisões: `docs/plano-reset-senha.md`. Código: `canResetPassword` em `src/lib/user-roles.ts` (só UX; a API autoriza) e `back:src/services/user.service.ts` (`requestPasswordReset`).
 
+## Regra atual: importar coleta de computador
+
+Rota e ação novas **sem mudar a matriz** (`permissions.ts` não foi alterado): "Importar coleta" usa as permissões que já existem para computadores.
+
+| Regra | Valor |
+|---|---|
+| Quem pode | quem pode **cadastrar ou editar** computadores (`assets.create` ou `assets.update`): SUPERADM, ADMIN, USER e CAM_OPERATOR. PRINTER_OPERATOR recebe 403; sem login, 401 |
+| Rota | `POST /api/computers/collection/resolve` (sugestões de catálogo, conferência de IP e duplicados); **não grava nada** e não é auditada. Query opcional `assetId` (edição) |
+| IP | segue o escopo de cada papel (`verifyIpAddress`): ADMIN e SUPERADM veem "em uso (Status: X)"; USER e CAM_OPERATOR, só "indisponível" (a VLAN de câmeras também é "indisponível" para o USER). **Ninguém** vê quem usa o IP |
+| MAC e hostname duplicados | só em computadores (nunca câmera, switch ou AP); o link para o ativo só vem para quem tem `assets.viewDetails` |
+| Origem na auditoria | o salvamento continua sendo o cadastro ou a edição de sempre (CREATE/UPDATE, com as permissões de sempre). O campo opcional `source: "coleta"` no corpo grava `details.source = "coleta"` na auditoria, sem valor novo no enum. Vale para o cadastro de computador, `PUT /assets/:id/specs/computer` e `PATCH /assets/:id/connectivity` (só de computador: nos outros tipos, 400) |
+| Script | `.ps1` e `.cmd` em `public/scripts/` do front, **sem login** (sem segredo; o script não acessa a rede) |
+
+Plano e decisões: `docs/plano-coleta-computadores.md`. `source` é só um rótulo informado pelo cliente (não dá permissão a ninguém); quem autoriza é a API.
+
 ## 1. Matriz de permissões oficial
 
 Roles: SUPERADMIN, ADMIN, CAM_OPERATOR, USER
@@ -489,6 +504,15 @@ As páginas do front também foram conferidas por role:
 ## Histórico
 
 Cada mudança de permissão ganha uma entrada, da mais recente para a mais antiga, no mesmo PR que a faz.
+
+### 16/12/2026: importar coleta de computador
+- **Motivo:** o levantamento de todos os computadores da organização preenche o formulário a partir de um script de coleta, em vez de digitar.
+- **O que mudou:**
+  - sem mudança na matriz nem em `permissions.ts`;
+  - back: `POST /api/computers/collection/resolve` (`assets.create` ou `assets.update`); `verifyIpAddress` devolve o motivo (`reason`); campo opcional `source: "coleta"` no cadastro de computador, nas specs de computador e na troca de IP de computador, gravado em `details.source` da auditoria;
+  - front: lista de memória única (6GB, 24GB e 48GB novos); tela de importação nas etapas seguintes.
+- **Decisões:** nenhuma rota sem login; nenhum valor novo no enum de auditoria; o IP segue o escopo do papel e nunca revela o dono; PRINTER_OPERATOR fora.
+- **Branches:** `feat/coleta-computadores` nos dois repositórios.
 
 ### 09/12/2026: criação do PRINTER_OPERATOR
 - **Motivo:** a pessoa que cuida das impressoras precisa cadastrar, editar e excluí-las sem enxergar o resto do inventário, a rede nem os IPs.

@@ -1,8 +1,8 @@
 # Plano: Fase 1 — script de coleta para computadores
 
-Situação: **etapas 1 e 2 concluídas em 16/12/2026** (seções 8 e 9); aguardando o ok do
-Willian para a etapa 3. Branches `feat/coleta-computadores` nos dois repositórios, sem commit
-da etapa 2 ainda (a decidir).
+Situação: **etapas 1 a 4 concluídas em 16/12/2026** (seções 8 a 11); aguardando o ok do
+Willian para a etapa 5 (script). Branches `feat/coleta-computadores` nos dois repositórios. As
+etapas 2 e 3 estão commitadas; a etapa 4 (back e docs) ainda não.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
 
 Legenda: **[SUPOSIÇÃO]** = deduzido dos documentos, ainda não conferido. **[CONFIRMADO]** e
@@ -197,6 +197,8 @@ Script:
 Front (branch → `main`):
 6. Botão "Importar coleta" + diálogo (colar ou arquivo, baixar script) no cadastro novo;
    preenchimento com destaque nos campos preenchidos e avisos.
+   Inclui o selo "via coleta" na tela de auditoria (`details.source`) e o envio de
+   `source: "coleta"` ao salvar.
 7. "Atual × Coletado" na edição.
 
 Depois: teste no navegador, PRs, merge commit, back antes do front, `sudo netmanager-deploy`.
@@ -401,11 +403,127 @@ constante. Efeito colateral aceito: o modal de edição tinha uma lista menor (4
   a matriz (usa `assets.create`/`update`); a linha sobre a rota entra na etapa 4, com a regra e
   o Histórico.
 
-### 9.4 Decisão pendente
+### 9.4 Decisão: modelo do processador nas notes (Willian, 16/12)
 
-- O processador guarda só a família; o modelo (`i5-10400`) aparece em "Coletado" e se perde ao
-  salvar. Se a TI quiser guardá-lo, a opção sem migration é acrescentá-lo às `notes` na
-  importação (o técnico vê e pode apagar). Padrão adotado: **não** gravar.
+- O campo Processador guarda só a família (`Intel Core i5`). O **modelo completo vai para as
+  `notes`** na importação, como uma linha `CPU coletada: Intel Core i5-10400`.
+- Regras (implementadas na etapa 6, no front):
+  - **só acrescenta**: se as notes já têm texto, a linha entra no fim, depois de uma quebra de
+    linha; nunca substitui nem apaga o que existe;
+  - se as notes já contêm exatamente essa linha (importar duas vezes), não repete;
+  - se o modelo for outro (CPU trocada), acrescenta a linha nova e mantém a antiga;
+  - o técnico vê o campo preenchido antes de salvar e pode apagar a linha.
+- O back já devolve `processor.collected` **limpo** (`Intel Core i5-10400`, sem `(R)`, `(TM)`,
+  `CPU` nem `@ 2.90GHz`), então o front só monta `CPU coletada: ${collected}`. Vale também quando
+  o processador não casa com o catálogo (`Intel N100`).
+- Na edição ("Atual × Coletado", etapa 7), a linha é uma opção à parte do quadro.
+
+## 10. Etapa 3 — feita em 16/12/2026 (back)
+
+Mesma rota da etapa 2, que agora também confere IP, MAC e hostname. Nada é gravado.
+
+### 10.1 Contrato
+
+- **Query opcional `?assetId=<uuid>`** (edição): id do **ativo** (o da URL `/assets/:id`). Se o
+  ativo não existe ou não é um computador: 404 "Computador não encontrado."; `assetId` que não é
+  UUID: 400. Com ele, o IP, o MAC e o hostname do próprio computador não contam como conflito.
+- **Resposta**, além do que já havia (seção 9.2):
+  - `cards[]`: cada placa enviada (MAC já normalizado) com:
+    - `ip`: `{ state, message }`. `state` é `available`, `own` (já é o IP deste computador),
+      `unavailable`, `in_use`, `not_registered` ou `wrong_network`; `message` é o texto do aviso
+      (`null` para `available` e `own`);
+    - `duplicate`: outro computador com o mesmo MAC, ou `null`;
+  - `hostnameDuplicates[]`: outros computadores com o mesmo hostname (sem diferenciar maiúsculas,
+    no máximo 10);
+  - `suggestedCard`: índice da placa sugerida, ou `null` se nenhuma tem IP de rede de computadores.
+- **Duplicado:** `{ assetId, patrimony, hostname }`. Quem não pode ver o computador
+  (`assets.viewDetails`) recebe os três como `null` (só o aviso, sem link). Hoje os 4 papéis que
+  usam a rota podem ver, então o caminho `null` só protege contra mudança futura da matriz e
+  **não tem teste** (nenhum papel o exercita).
+
+### 10.2 Regras
+
+- **IP:** `verifyIpAddress(ip, "GENERAL_DATA", role)`, com um campo novo `reason`
+  (`unavailable`, `not_registered`, `wrong_network`, `in_use`) para o código não depender do texto.
+  A rota `/ip-addresses/verify` continua igual (o controller só envia `success` e `error`).
+  - ADMIN e SUPERADM: "já está em uso (Status: IN_USE/RESERVED)"; USER e CAM_OPERATOR: só
+    "O IP X está indisponível."; a VLAN de câmeras também é só "indisponível" para o USER.
+  - **Ninguém** recebe quem usa o IP, nem o patrimônio nem o hostname do dono.
+  - "DHCP" não vem do banco: o front lê `cards[].dhcp` (campo do script).
+- **MAC:** consulta só em `Computer.mac` (normalizado, maiúsculo com `:`); MAC de câmera, switch
+  ou AP não conta (o USER nem vê câmera).
+- **Placa sugerida:** entre as placas cujo IP está em rede de computadores cadastrada (`available`,
+  `own`, `in_use`, `unavailable`; não `not_registered` nem `wrong_network`): primeiro a com gateway
+  padrão, depois a cabeada (nome sem `wi-fi`, `wireless`, `wlan`, `802.11`), depois a primeira.
+  - Limite: para o USER, `unavailable` pode ser uma rede de câmeras; a placa ainda entra como
+    candidata (o aviso de IP indisponível aparece de qualquer jeito).
+
+### 10.3 Verificação
+
+- Back: `tsc` e `eslint` limpos; `vitest` completo, **834 testes passando**. Novos, em
+  `computer-collection.int.test.ts` (20 casos no arquivo): IP em uso por papel, reservado,
+  VLAN de câmeras, fora das redes, MAC e hostname duplicados, duplicado por MAC de câmera (não
+  conta), edição do próprio computador, `assetId` inexistente/de câmera/inválido, as 3 regras da
+  placa sugerida e "não grava nada". Os 2 testes de `verifyIpAddress` seguem passando (um ganhou
+  o `reason`).
+- **Teste real (pedido do Willian):** back compilado (`pnpm build`, `node dist/index.js`, porta
+  3015) contra o banco `assets_test` (nunca o de desenvolvimento), com USER e ADMIN temporários,
+  `curl` com o cookie assinado e `Origin: http://localhost:3000`:
+  - sem login: **401**;
+  - USER, JSON de exemplo de 2 placas (MAC com hífen e minúsculas, 7 casas decimais na data):
+    **200**, IP em uso como "indisponível", duplicado por MAC e por hostname com o patrimônio,
+    `suggestedCard: 0` (a cabeada, com gateway), sugestões de catálogo certas e processador
+    `Intel Core i5-10400`;
+  - ADMIN, mesmo JSON: o IP em uso aparece como `in_use` com "(Status: IN_USE)", sem dono;
+  - campo extra: **400** "Campo não reconhecido: serial.".
+  - Servidor encerrado ao final; as linhas do banco de teste são apagadas na próxima execução
+    dos testes.
+
+### 10.4 Não testado
+
+- No navegador (nenhuma tela usa a rota ainda).
+- O caminho "papel sem `viewDetails`" (10.1) e o `GET /ip-addresses/verify` com o `reason` por
+  curl (só pelos testes de unidade).
+- Várias placas com nomes reais do Windows, e o limite de 10 hostnames duplicados.
+- Carga: cada placa faz 2 consultas ao banco (até 32 placas por coleta).
+
+## 11. Etapa 4 — feita em 16/12/2026
+
+### 11.1 `details.source = "coleta"` (back)
+
+- **Como o back sabe:** o front manda `source: "coleta"` no corpo ao salvar um formulário preenchido
+  por "Importar coleta". Campo opcional (`z.literal("coleta")`), nos três pontos de gravação de um
+  computador:
+  - `POST /api/assets` (só na variante `COMPUTER`; nos outros tipos o `.strict()` recusa com 400);
+  - `PUT /api/assets/:id/specs/computer`;
+  - `PATCH /api/assets/:id/connectivity` (troca de IP; para ativo que não é computador, 400
+    "A origem "coleta" só vale para computadores.").
+- **O que grava:** a chave `source` em `details` do registro CREATE/UPDATE que já existia; sem o
+  campo, a chave **não aparece**. Nenhum valor novo no enum `AuditAction`, nenhuma migration. O campo
+  sai do corpo antes de chegar ao serviço (não vai para o banco do ativo nem para `after`).
+- **Limites:** é um rótulo informado pelo cliente. Quem chama a API pode mandar ou omitir; não
+  concede nem tira permissão. A edição de alocação (departamento, local, patrimônio) não recebe o
+  campo: a coleta não preenche esses dados.
+- **Front:** a tela de auditoria já mostra `details` (diff `before`/`after` ou o JSON), então o
+  `source` aparece no JSON sem quebrar. **Decisão do Willian (16/12):** a tela de auditoria deve
+  mostrar um destaque "via coleta" nos registros com `details.source = "coleta"` (selo na lista e
+  no modal de detalhes). Entra na **etapa 6**, no front.
+
+### 11.2 `docs/permissoes.md`
+
+Nova seção "Regra atual: importar coleta de computador" e entrada "16/12/2026" no Histórico
+(regra, rota, escopo de IP, origem na auditoria, branches). A matriz e `permissions.ts` **não**
+mudaram, então os dois arquivos idênticos do back e do front seguem iguais.
+
+### 11.3 Verificação
+
+- Back: `tsc` e `eslint` limpos; `vitest` completo, **840 testes passando** (6 novos em
+  `computer-collection.int.test.ts`, agora com 26): cadastro com `source` grava
+  `details.source`, sem `source` a chave não existe, `source` não vai para a resposta do ativo,
+  specs (e `after` sem o `source`), troca de IP, recusa em impressora (cadastro e conectividade) e
+  com valor diferente de `coleta`, e PRINTER_OPERATOR (404, como nos outros tipos de ativo).
+- **Não testado:** no navegador e com o front real (nenhuma tela manda o `source` ainda); a
+  edição de alocação; um teste de contrato do front para o `source`.
 
 ## Pendências fora deste plano
 
@@ -420,6 +538,8 @@ constante. Efeito colateral aceito: o modal de edição tinha uma lista menor (4
   no levantamento, sem campos novos, técnico cadastra no próprio computador. Plano trocado
   para "colar/importar" e dados limitados a processador, disco, memória, SO, IP e MAC.
 - 2026-12-16: hostname confirmado na coleta. Plano aprovado.
+- 2026-12-16: etapa 4: `source: "coleta"` na auditoria (seção 11), `permissoes.md` com regra e Histórico.
+- 2026-12-16: etapa 3 (back): conferência de IP, MAC e hostname na mesma rota (seção 10), testada com o back rodando. Decisão: modelo do processador nas notes, só acrescentando (9.4).
 - 2026-12-16: etapa 2: listas de memória com 6/24/48GB (front), `backend.md` corrigido (commit à parte), rota `resolve` no back (seção 9).
 - 2026-12-16: etapa 1 concluída (seção 8). Corrigidos: formato da memória (`"16GB"`), nomes
   dos catálogos (só família, edição e `<tamanho> <tipo>`), migrations (existem 5; o
