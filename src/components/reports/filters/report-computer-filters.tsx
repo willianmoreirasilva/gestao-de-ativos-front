@@ -11,6 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { MEMORY_OPTIONS } from "@/lib/memory-options";
 
 interface ReportComputerFiltersProps {
     operatingSystems: { id: string; name: string }[];
@@ -92,17 +93,7 @@ export function ReportComputerFilters({
                             <SelectItem value="ALL">
                                 Todas as Memórias
                             </SelectItem>
-                            {[
-                                "1GB",
-                                "2GB",
-                                "4GB",
-                                "8GB",
-                                "12GB",
-                                "16GB",
-                                "32GB",
-                                "64GB",
-                                "128GB",
-                            ].map((ram) => (
+                            {MEMORY_OPTIONS.map((ram) => (
                                 <SelectItem key={ram} value={ram}>
                                     {ram}
                                 </SelectItem>

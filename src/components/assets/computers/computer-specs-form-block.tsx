@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/users/field-error";
+import { MEMORY_OPTIONS } from "@/lib/memory-options";
 import { OptionItem } from "@/types/assets";
 
 interface ComputerSpecsFormBlockProps<TFieldValues extends FieldValues> {
@@ -203,17 +204,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                                     >
                                         Nenhuma selecionada
                                     </SelectItem>
-                                    {[
-                                        "1GB",
-                                        "2GB",
-                                        "4GB",
-                                        "8GB",
-                                        "12GB",
-                                        "16GB",
-                                        "32GB",
-                                        "64GB",
-                                        "128GB",
-                                    ].map((m) => (
+                                    {MEMORY_OPTIONS.map((m) => (
                                         <SelectItem
                                             key={m}
                                             value={m}
