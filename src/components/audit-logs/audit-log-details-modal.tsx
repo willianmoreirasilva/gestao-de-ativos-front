@@ -15,6 +15,7 @@ import { isRecord } from "@/lib/utils";
 import type { AuditLog } from "@/types/audit";
 
 import { AuditLogActionBadge } from "./audit-log-action-badge";
+import { AuditLogSourceBadge } from "./audit-log-source-badge";
 
 interface AuditLogDetailsModalProps {
     log: AuditLog | null;
@@ -195,8 +196,9 @@ export function AuditLogDetailsModal({
                             <span className="text-xs text-muted-foreground block">
                                 Ação
                             </span>
-                            <div className="mt-1">
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 <AuditLogActionBadge action={log.action} />
+                                <AuditLogSourceBadge details={log.details} />
                             </div>
                         </div>
 

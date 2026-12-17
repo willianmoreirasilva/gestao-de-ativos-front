@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/users/field-error";
+import { MEMORY_OPTIONS } from "@/lib/memory-options";
 import type { ComputerDetails } from "@/types/assets";
 
 const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
@@ -286,14 +287,7 @@ function SystemSpecsForm({
                                         >
                                             Remover / Desvincular
                                         </SelectItem>
-                                        {[
-                                            "4GB",
-                                            "8GB",
-                                            "12GB",
-                                            "16GB",
-                                            "32GB",
-                                            "64GB",
-                                        ].map((m) => (
+                                        {MEMORY_OPTIONS.map((m) => (
                                             <SelectItem
                                                 key={m}
                                                 value={m}

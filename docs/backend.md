@@ -45,7 +45,7 @@ src/
 prisma/
 ├── schema.prisma
 ├── seed.ts, computer-options.seed.ts
-prisma.config.ts      # aponta para prisma/migrations (pasta inexistente, M10)
+prisma.config.ts      # aponta para prisma/migrations (histórico de migrations, M10)
 uploads/avatars/      # fotos de perfil (ignorado no Git) — não apagar
 ```
 
@@ -101,7 +101,7 @@ As tabelas de domínio usam o nome padrão do Prisma (`"Network"`, `"IpAddress"`
 
 ### Migrations
 
-Não existem. O banco é sincronizado com `prisma db push` (M10). Para gerar o cliente: `npx prisma generate`. O seed fica em `prisma/seed.ts`, configurado em `prisma.config.ts`.
+O histórico fica em `prisma/migrations` (baseline `0_init`, M10). Para mudar o schema: edite o `schema.prisma`, rode `npx prisma migrate dev --name <descricao>` e revise o SQL gerado. Em produção, o banco é criado do zero e só recebe `npx prisma migrate deploy`. Evite `db push`, que pode apagar colunas. Para gerar o cliente: `npx prisma generate`. O seed fica em `prisma/seed.ts`, configurado em `prisma.config.ts`.
 
 ### Regras de negócio relevantes
 

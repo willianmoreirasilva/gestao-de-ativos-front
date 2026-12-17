@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, Save, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,10 +13,19 @@ import { type z } from "zod";
 import { createComputerAssetAction } from "@/actions/assets";
 import { getAssetOptionsAction } from "@/actions/assets/asset-options.action";
 import { ComputerSpecsFormBlock } from "@/components/assets/computers/computer-specs-form-block";
+import {
+    ImportCollectionDialog,
+    type ImportedCollection,
+} from "@/components/assets/computers/import-collection-dialog";
 import { AllocationFormBlock } from "@/components/assets/shared/allocation-form-block";
 import { ConnectivityFormBlock } from "@/components/assets/shared/connectivity-form-block";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import {
+    buildCollectionFill,
+    type CollectionField,
+    type CollectionWarning,
+} from "@/lib/computer-collection";
 import {
     computerFormSchema,
     type ComputerFormValues,
@@ -45,6 +54,14 @@ export default function AddComputerPage() {
         users: [],
         switches: [],
     });
+
+    // "Importar coleta": campos preenchidos, avisos e origem (vai para a auditoria)
+    const [importOpen, setImportOpen] = useState(false);
+    const [viaCollection, setViaCollection] = useState(false);
+    const [highlighted, setHighlighted] = useState<CollectionField[]>([]);
+    const [collectionWarnings, setCollectionWarnings] = useState<
+        CollectionWarning[]
+    >([]);
 
     const [selectedNetworkId, setSelectedNetworkId] = useState<string>("");
     const [selectedIpId, setSelectedIpId] = useState<string>("");
@@ -138,6 +155,35 @@ export default function AddComputerPage() {
         form.setValue("manualIpValue", value, { shouldValidate: true });
     };
 
+    const handleImport = ({
+        collection,
+        resolved,
+        cardIndex,
+    }: ImportedCollection) => {
+        const fill = buildCollectionFill(
+            collection,
+            resolved,
+            cardIndex,
+            form.getValues("notes"),
+        );
+        for (const [field, value] of Object.entries(fill.values)) {
+            form.setValue(field as CollectionField, value, {
+                shouldValidate: true,
+                shouldDirty: true,
+            });
+        }
+        if (fill.ip) {
+            handleManualModeChange(true);
+            handleManualIpChange(fill.ip);
+        }
+        setHighlighted(fill.filled);
+        setCollectionWarnings(fill.warnings);
+        setViaCollection(true);
+        toast.success("Coleta importada. Confira os campos antes de salvar.", {
+            position: "bottom-right",
+        });
+    };
+
     const onError = (errors: FieldErrors<ComputerFormValues>) => {
         console.warn("❌ [ERROS DE VALIDAÇÃO CLIENT-SIDE]:", errors);
     };
@@ -162,7 +208,10 @@ export default function AddComputerPage() {
         };
 
         try {
-            const result = await createComputerAssetAction(payload);
+            const result = await createComputerAssetAction(
+                payload,
+                viaCollection ? { source: "coleta" } : undefined,
+            );
 
             if (result.success) {
                 toast.success("Computador cadastrado com sucesso!", {
@@ -250,6 +299,16 @@ export default function AddComputerPage() {
                 <div className="flex items-center gap-2">
                     <Button
                         type="button"
+                        variant="outline"
+                        onClick={() => setImportOpen(true)}
+                        disabled={isSubmitting || isLoadingOptions}
+                        className="h-9 text-xs font-semibold gap-1.5"
+                    >
+                        <Wand2 size={14} />
+                        Importar coleta
+                    </Button>
+                    <Button
+                        type="button"
                         variant="ghost"
                         asChild
                         disabled={isSubmitting}
@@ -277,6 +336,40 @@ export default function AddComputerPage() {
                 </div>
             </div>
 
+            <ImportCollectionDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                onApply={handleImport}
+                currentNotes={form.getValues("notes")}
+            />
+
+            {viaCollection && (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-xs space-y-1.5">
+                    <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                        Preenchido por coleta. Os campos em verde vieram do
+                        computador: confira antes de salvar.
+                    </p>
+                    {collectionWarnings.map((w, i) => (
+                        <p
+                            key={i}
+                            className={
+                                w.level === "warning"
+                                    ? "flex gap-1.5 text-amber-700 dark:text-amber-300"
+                                    : "text-muted-foreground"
+                            }
+                        >
+                            {w.level === "warning" && (
+                                <AlertTriangle
+                                    size={13}
+                                    className="shrink-0 mt-0.5"
+                                />
+                            )}
+                            {w.text}
+                        </p>
+                    ))}
+                </div>
+            )}
+
             <Form {...form}>
                 <form
                     onSubmit={form.handleSubmit(onSubmit, onError)}
@@ -294,6 +387,7 @@ export default function AddComputerPage() {
                                     disks: options.disks,
                                 }}
                                 disabled={isSubmitting || isLoadingOptions}
+                                highlighted={highlighted}
                             />
                         </div>
 
