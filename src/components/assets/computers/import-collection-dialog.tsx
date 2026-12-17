@@ -8,7 +8,7 @@ import {
     Loader2,
     Wand2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ClipboardEvent, useRef, useState } from "react";
 
 import { resolveComputerCollectionAction } from "@/actions/assets/computer-collection.action";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
     buildCollectionFill,
+    formatCollectionText,
     parseCollectionText,
 } from "@/lib/computer-collection";
 import type {
@@ -77,7 +78,17 @@ export function ImportCollectionDialog({
     const handleFile = async (file: File | undefined) => {
         if (!file) return;
         setError(null);
-        setText(await file.text());
+        const raw = await file.text();
+        setText(formatCollectionText(raw) ?? raw);
+    };
+
+    // Colou um JSON válido: mostra indentado, para ler (o texto vira o JSON todo)
+    const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+        const formatted = formatCollectionText(e.clipboardData.getData("text"));
+        if (formatted === null) return;
+        e.preventDefault();
+        setText(formatted);
+        setError(null);
     };
 
     const handleAnalyze = async () => {
@@ -123,8 +134,8 @@ export function ImportCollectionDialog({
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
+            <DialogContent className="flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl flex-col gap-3 overflow-hidden p-4 sm:p-6">
+                <DialogHeader className="shrink-0 pr-6">
                     <DialogTitle className="flex items-center gap-2">
                         <Wand2 size={16} /> Importar coleta
                     </DialogTitle>
@@ -135,8 +146,8 @@ export function ImportCollectionDialog({
                 </DialogHeader>
 
                 {!step || !preview ? (
-                    <div className="space-y-3">
-                        <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1.5">
+                    <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1">
+                        <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1.5 break-words">
                             <p className="font-semibold">
                                 No computador a cadastrar:
                             </p>
@@ -161,6 +172,17 @@ export function ImportCollectionDialog({
                                     .
                                 </li>
                             </ol>
+                            <p className="pt-0.5">
+                                <a
+                                    href="/assets/computers/coleta"
+                                    target="_blank"
+                                    rel="noopener"
+                                    className="font-medium text-primary underline underline-offset-2"
+                                >
+                                    Passo a passo completo e solução de
+                                    problemas
+                                </a>
+                            </p>
                             <div className="flex flex-wrap gap-2 pt-1">
                                 <Button
                                     asChild
@@ -195,9 +217,10 @@ export function ImportCollectionDialog({
                                 setText(e.target.value);
                                 setError(null);
                             }}
+                            onPaste={handlePaste}
                             placeholder='Cole aqui o JSON da coleta ({"formato":"netmanager-coleta",...})'
                             aria-label="JSON da coleta"
-                            className="h-32 font-mono text-xs"
+                            className="field-sizing-fixed h-40 max-h-60 min-w-0 resize-none overflow-x-hidden overflow-y-auto font-mono text-xs break-all whitespace-pre-wrap"
                         />
                         <div className="flex items-center gap-2">
                             <input
@@ -229,37 +252,10 @@ export function ImportCollectionDialog({
                                 {error}
                             </p>
                         )}
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancelar
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={handleAnalyze}
-                                disabled={loading || text.trim() === ""}
-                            >
-                                {loading ? (
-                                    <>
-                                        <Loader2
-                                            size={14}
-                                            className="animate-spin"
-                                        />{" "}
-                                        Conferindo...
-                                    </>
-                                ) : (
-                                    "Conferir coleta"
-                                )}
-                            </Button>
-                        </DialogFooter>
                     </div>
                 ) : (
-                    <div className="space-y-3">
-                        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs rounded-lg border border-border p-3">
+                    <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1">
+                        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs rounded-lg border border-border p-3">
                             <Row
                                 label="Hostname"
                                 value={step.resolved.hostname}
@@ -317,7 +313,7 @@ export function ImportCollectionDialog({
                                             onChange={() => setCardIndex(i)}
                                             className="mt-0.5"
                                         />
-                                        <span>
+                                        <span className="min-w-0 break-words">
                                             <span className="font-medium">
                                                 {card.nome}
                                             </span>
@@ -353,25 +349,56 @@ export function ImportCollectionDialog({
                                                 className="shrink-0 mt-0.5"
                                             />
                                         )}
-                                        <span>{w.text}</span>
+                                        <span className="min-w-0 break-words">
+                                            {w.text}
+                                        </span>
                                     </li>
                                 ))}
                             </ul>
                         )}
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                onClick={() => setStep(null)}
-                            >
-                                Voltar
-                            </Button>
-                            <Button type="button" onClick={handleApply}>
-                                Preencher formulário
-                            </Button>
-                        </DialogFooter>
                     </div>
+                )}
+
+                {!step || !preview ? (
+                    <DialogFooter className="shrink-0 gap-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => handleOpenChange(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleAnalyze}
+                            disabled={loading || text.trim() === ""}
+                        >
+                            {loading ? (
+                                <>
+                                    <Loader2
+                                        size={14}
+                                        className="animate-spin"
+                                    />{" "}
+                                    Conferindo...
+                                </>
+                            ) : (
+                                "Conferir coleta"
+                            )}
+                        </Button>
+                    </DialogFooter>
+                ) : (
+                    <DialogFooter className="shrink-0 gap-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setStep(null)}
+                        >
+                            Voltar
+                        </Button>
+                        <Button type="button" onClick={handleApply}>
+                            Preencher formulário
+                        </Button>
+                    </DialogFooter>
                 )}
             </DialogContent>
         </Dialog>
@@ -395,8 +422,8 @@ function Row({
             <dd
                 className={
                     ok
-                        ? "font-medium"
-                        : "font-medium text-amber-600 dark:text-amber-400"
+                        ? "min-w-0 font-medium break-words"
+                        : "min-w-0 font-medium break-words text-amber-600 dark:text-amber-400"
                 }
             >
                 {value}

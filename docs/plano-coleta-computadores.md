@@ -1,7 +1,7 @@
 # Plano: Fase 1 — script de coleta para computadores
 
 Situação: **etapas 1 a 6 feitas** (seções 8 a 13). A 5 (script) foi testada em 3 Windows em
-17/12/2026 e está commitada; a 6 (front) está escrita e **aguarda o ok do Willian para commit**.
+17/12/2026 e está commitada; a 6 (front) está commitada (`7ccf0b3`) e a 6b (página de ajuda, seção 14) aguarda o ok do Willian.
 Falta a etapa 7 (quadro "Atual × Coletado" na edição).
 Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2 a 5 commitadas.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
@@ -668,6 +668,67 @@ psql "$DATABASE_URL" -At -c "select v.n as item, exists(select 1 from \"Operatin
 **Conferido (17/12/2026, banco `netmanager` de produção, pelo Willian):** `Windows 10 Education` e `120GB SSD`, `240GB SSD`, `250GB SSD`, `480GB SSD` existem. No banco de dev o resultado também é `t` nas 5 linhas. Item faltando na produção não quebra a
 importação: o campo fica sem sugestão e o técnico escolhe (ou o item é cadastrado em Configurações).
 
+## 14. Etapa 6b — página de ajuda "Coleta de computador" (17/12/2026, front)
+
+### 14.1 O que foi feito
+
+- **Página `/assets/computers/coleta`** (`src/app/(painel)/assets/computers/coleta/`), para técnico
+  leigo. Acesso: `assets.create` (`RequirePermission` no `layout.tsx`; o `proxy.ts` já exige
+  `assets.view` em `/assets/computers/*`). **Sem permissão nova**: `permissoes.md` não muda.
+  A rota estática tem precedência sobre `[id]`.
+- **Passos:**
+  1. *(opcional, recomendado)* trocar o hostname antes da coleta: Configurações > Sistema > Sobre >
+     Renomear este PC, ou `Rename-Computer -NewName "NOVO-NOME" -Restart` no PowerShell como
+     administrador. Avisa que é preciso **reiniciar antes de coletar** e de pedir ao TI em
+     computador de domínio. Regras: até 15 caracteres, só letras (sem acento), números e hífen,
+     sem espaço, sem hífen no começo/fim, não só números. **Não usa `wmic`** (removido no Windows 11 24H2; o teste trava isso).
+     Tem um verificador do nome (`hostname-checker.tsx`) que mostra os problemas e monta o comando;
+     nada é executado.
+  2. baixar `coletar.cmd` e `coleta-netmanager.ps1` (`/scripts/`), na mesma pasta;
+  3. duplo clique em `coletar.cmd` e conferir a tela;
+  4. Novo Computador > Importar coleta > Conferir coleta > Preencher formulário > departamento e
+     local > Salvar.
+- **Problemas tratados:** arquivo bloqueado (SmartScreen, Desbloquear, política/antivírus),
+  "powershell não é reconhecido" (baixar o `.cmd` atual), janela que fecha/arquivo não achado, JSON
+  inválido, IP em uso, MAC/hostname já cadastrado (editar o existente; sem permissão para ver qual),
+  sem placa de rede, itens sem correspondência.
+- **Padrão de nomes da organização:** reservado. `ORGANIZATION_HOSTNAME_PATTERN` em
+  `src/lib/computer-hostname.ts` é `null` e a página mostra "ainda não definido"; quando o Willian
+  definir, basta preencher a constante (a página passa a mostrá-lo; o verificador ainda só aplica
+  as regras do Windows, não o padrão).
+- **Link:** o diálogo "Importar coleta" ganhou "Passo a passo completo e solução de problemas"
+  (abre em outra aba, para não perder o formulário).
+
+### 14.1b Correção de layout do diálogo "Importar coleta" (achada no teste do Willian)
+
+- **Problema:** ao colar o JSON (uma linha só, sem espaço) ou escolher o arquivo, o diálogo esticava
+  na horizontal, aparecia rolagem horizontal, o topo ficava cortado e o botão "Conferir coleta" saía da tela.
+  **Causa:** o `Textarea` do projeto usa `field-sizing: content` (cresce com o texto) e o texto sem
+  espaço não quebra; a coluna do grid do diálogo acompanhava o tamanho do texto.
+- **Correção:** o diálogo tem `w-[calc(100vw-2rem)] max-w-2xl`, é uma coluna `flex` com
+  `overflow-hidden`; só o miolo rola (`overflow-y-auto`, sem rolagem horizontal) e o **rodapé fica
+  fixo fora da área que rola** (os botões ficam sempre visíveis, também em ~400px, onde empilham).
+  O campo do JSON usa `field-sizing-fixed`, `h-40 max-h-60`, `break-all`, `whitespace-pre-wrap` e
+  `min-w-0`; o resumo e os avisos quebram palavras longas (`minmax(0,1fr)`, `break-words`).
+- **JSON indentado:** ao colar (evento de colar) ou carregar o arquivo, se o JSON é válido, o campo
+  mostra o texto indentado (`formatCollectionText`); texto que não é JSON fica como veio.
+- **Verificado:** testes de componente (classes do campo, do diálogo e do rodapé, e a indentação ao
+  colar); o CSS gerado pelo `next dev` contém as utilidades usadas. **Não visto no navegador** pelo Claude
+  (o Willian confere o visual, inclusive em notebook e ~400px).
+
+### 14.2 Verificação
+
+`pnpm typecheck`, `pnpm lint` e `pnpm test`. Testes novos: `computer-hostname.test.ts` (regras do
+nome e do comando), `coleta/page.test.tsx` (passos, problemas, links dos scripts apontando para
+arquivos que existem, aviso de reiniciar, sem `wmic`, verificador) e o link no diálogo.
+
+### 14.3 Não testado
+
+- A página no navegador (visual e a barreira de permissão com um CAM_OPERATOR/PRINTER_OPERATOR);
+  só jsdom. O texto dos passos não foi conferido por um técnico leigo.
+- Os caminhos do Windows 11 (Configurações > Sistema > Sobre) e a mensagem do SmartScreen são de
+  conhecimento geral, não vistos nas máquinas de teste.
+
 ## Pendências fora deste plano
 
 - **HTTP × HTTPS:** o Willian cogita passar para HTTP. Hoje o contexto registra "manter
@@ -681,6 +742,7 @@ importação: o campo fica sem sugestão e o técnico escolhe (ou o item é cada
   no levantamento, sem campos novos, técnico cadastra no próprio computador. Plano trocado
   para "colar/importar" e dados limitados a processador, disco, memória, SO, IP e MAC.
 - 2026-12-16: hostname confirmado na coleta. Plano aprovado.
+- 2026-12-17: etapa 6b: página de ajuda "Coleta de computador" com verificador de hostname e link no diálogo (seção 14).
 - 2026-12-17: etapa 6 (front): importar coleta, discos adicionais nas notes, `source: "coleta"` e selo na auditoria (seção 13).
 - 2026-12-17: etapa 5 testada em 3 Windows (2 ok, 1 falhou pelo PATH; o `.cmd` corrigido foi confirmado por duplo clique na máquina que falhou). `coletar.cmd` passa a chamar o PowerShell pelo caminho completo; teste trava isso (12.4 a 12.6).
 - 2026-12-16: etapa 5 (escrita, não executada): `coleta-netmanager.ps1`, `coletar.cmd`, `.gitattributes`, teste de formato (seção 12). Willian quer o selo "via coleta" na auditoria (etapa 6).

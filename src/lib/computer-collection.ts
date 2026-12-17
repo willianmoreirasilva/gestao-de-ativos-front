@@ -50,6 +50,19 @@ export function parseCollectionText(text: string): ParsedCollection {
     return { ok: true, collection: data as unknown as ComputerCollection };
 }
 
+/**
+ * O mesmo JSON, indentado, para o técnico ler; null se o texto não é um JSON
+ * (aí quem cola ou carrega continua com o texto como veio).
+ */
+export function formatCollectionText(text: string): string | null {
+    try {
+        const data: unknown = JSON.parse(text.replace(/^\uFEFF/, "").trim());
+        return isRecord(data) ? JSON.stringify(data, null, 2) : null;
+    } catch {
+        return null;
+    }
+}
+
 // --- Texto das notes -----------------------------------------------------
 
 /** "SSD 256 GB", "HDD 1 TB": igual ao texto que o back mostra quando não há correspondência */

@@ -133,9 +133,73 @@ describe("ImportCollectionDialog", () => {
         );
     });
 
+    it("tem link para o passo a passo, em outra aba", () => {
+        setup();
+        const link = screen.getByText(
+            /Passo a passo completo/,
+        ) as HTMLAnchorElement;
+        expect(link.getAttribute("href")).toBe("/assets/computers/coleta");
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toContain("noopener");
+    });
+
+    it("ao colar um JSON válido, mostra indentado e o confere normalmente", () => {
+        setup();
+        const area = screen.getByLabelText(
+            "JSON da coleta",
+        ) as HTMLTextAreaElement;
+        fireEvent.paste(area, {
+            clipboardData: { getData: () => json },
+        });
+        expect(area.value).toBe(JSON.stringify(JSON.parse(json), null, 2));
+        expect(area.value).toContain("\n");
+    });
+
+    it("ao colar texto que não é JSON, deixa o texto como veio", () => {
+        setup();
+        const area = screen.getByLabelText(
+            "JSON da coleta",
+        ) as HTMLTextAreaElement;
+        fireEvent.paste(area, { clipboardData: { getData: () => "oi" } });
+        expect(area.value).toBe("");
+    });
+
+    it("o campo do JSON quebra linha e não estica o diálogo", () => {
+        setup();
+        const area = screen.getByLabelText("JSON da coleta");
+        // field-sizing-content (padrão do Textarea) faz o campo crescer com o texto
+        for (const cls of [
+            "field-sizing-fixed",
+            "break-all",
+            "whitespace-pre-wrap",
+            "overflow-x-hidden",
+            "max-h-60",
+        ]) {
+            expect(area.className).toContain(cls);
+        }
+        expect(area.className).not.toContain("field-sizing-content");
+        const dialog = screen.getByRole("dialog");
+        expect(dialog.className).toContain("w-[calc(100vw-2rem)]");
+        expect(dialog.className).toContain("overflow-hidden");
+    });
+
+    it("o rodapé fica fora da área que rola", () => {
+        setup();
+        const footer = screen.getByText("Conferir coleta")
+            .parentElement as HTMLElement;
+        expect(footer.className).toContain("shrink-0");
+        const body = screen
+            .getByLabelText("JSON da coleta")
+            .closest(".overflow-y-auto");
+        expect(body).toBeTruthy();
+        expect(body?.contains(footer)).toBe(false);
+    });
+
     it("oferece o download dos dois scripts", () => {
         setup();
-        const links = screen.getAllByRole("link") as HTMLAnchorElement[];
+        const links = (
+            screen.getAllByRole("link") as HTMLAnchorElement[]
+        ).filter((a) => a.getAttribute("href")?.startsWith("/scripts/"));
         expect(links.map((a) => a.getAttribute("href"))).toEqual([
             "/scripts/coletar.cmd",
             "/scripts/coleta-netmanager.ps1",

@@ -10,6 +10,7 @@ import {
     buildCollectionFill,
     collectionNoteLines,
     formatCollectedDisk,
+    formatCollectionText,
     isViaCollection,
     parseCollectionText,
 } from "./computer-collection";
@@ -291,5 +292,21 @@ describe("isViaCollection", () => {
         expect(isViaCollection({})).toBe(false);
         expect(isViaCollection(null)).toBe(false);
         expect(isViaCollection(undefined)).toBe(false);
+    });
+});
+
+describe("formatCollectionText", () => {
+    it("indenta um JSON válido (inclusive com BOM) sem mudar o conteúdo", () => {
+        const compact = JSON.stringify(collection);
+        const pretty = formatCollectionText(`\uFEFF${compact}`);
+        expect(pretty).toContain("\n  ");
+        expect(JSON.parse(pretty as string)).toEqual(collection);
+    });
+
+    it("devolve null para texto que não é um objeto JSON", () => {
+        expect(formatCollectionText("não é json")).toBeNull();
+        expect(formatCollectionText("[1,2]")).toBeNull();
+        expect(formatCollectionText('"texto"')).toBeNull();
+        expect(formatCollectionText("")).toBeNull();
     });
 });
