@@ -1,8 +1,8 @@
 # Plano: Fase 1 — script de coleta para computadores
 
-Situação: **etapas 1 a 4 concluídas em 16/12/2026** (seções 8 a 11); aguardando o ok do
-Willian para a etapa 5 (script). Branches `feat/coleta-computadores` nos dois repositórios. As
-etapas 2 e 3 estão commitadas; a etapa 4 (back e docs) ainda não.
+Situação: **etapas 1 a 5 escritas em 16/12/2026** (seções 8 a 12); a etapa 5 (script) está
+**escrita, mas ainda não foi executada em um Windows**: aguarda o teste do Willian (12.3) e o ok.
+Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2, 3 e 4 commitadas; a 5 não.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
 
 Legenda: **[SUPOSIÇÃO]** = deduzido dos documentos, ainda não conferido. **[CONFIRMADO]** e
@@ -525,6 +525,80 @@ mudaram, então os dois arquivos idênticos do back e do front seguem iguais.
 - **Não testado:** no navegador e com o front real (nenhuma tela manda o `source` ainda); a
   edição de alocação; um teste de contrato do front para o `source`.
 
+## 12. Etapa 5 — script de coleta (escrito em 16/12/2026; testado em 3 Windows em 17/12/2026)
+
+### 12.1 Arquivos
+
+| Arquivo | Detalhes |
+|---|---|
+| `public/scripts/coleta-netmanager.ps1` | Windows PowerShell 5.1; UTF-8 **com BOM**; CRLF |
+| `public/scripts/coletar.cmd` | ASCII puro; CRLF; chama o PowerShell **pelo caminho completo** (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`, ver 12.5) e o `.ps1` da mesma pasta com `-NoProfile -ExecutionPolicy Bypass`, e faz `pause` no fim (a janela não some no duplo clique) |
+| `.gitattributes` | `public/scripts/*.ps1` e `*.cmd` com `text eol=crlf`: o índice guarda LF e o checkout (inclusive no servidor) grava CRLF (conferido com `git ls-files --eol`). O Git não impõe o BOM; quem trava é o teste abaixo |
+| `src/lib/coleta-scripts.test.ts` | 6 testes: BOM, só CRLF, `.cmd` em ASCII, `.cmd` com o PowerShell pelo caminho completo, sem comando de rede nem elevação, campos do JSON iguais aos do validador do back |
+
+### 12.2 O que o script faz
+
+- Lê com `Get-CimInstance` (sem administrador, sem rede): hostname (`$env:COMPUTERNAME`);
+  processador (`Win32_Processor.Name`); memória (soma de `Win32_PhysicalMemory.Capacity`, em GB,
+  1 casa; se vazio, `Win32_ComputerSystem`); SO (`Caption` + `DisplayVersion` ou `ReleaseId` do
+  registro + `BuildNumber`); discos; placas.
+- **Discos:** todos os `Win32_DiskDrive`, menos removíveis, externos e USB. Tipo pela camada de
+  armazenamento (`MSFT_PhysicalDisk`: `BusType` 17 = `NVME`; `MediaType` 4 = `SSD`, 3 = `HDD`);
+  sem ela, `NVME` se o modelo indicar, senão `DESCONHECIDO`. Tamanho decimal (bytes ÷ 10⁹).
+  **Disco do sistema** = o do `%SystemDrive%` (normalmente C:), pela associação unidade →
+  partição → disco; só ele recebe `sistema: true`.
+- **Placas:** `Win32_NetworkAdapterConfiguration` com `IPEnabled`, só `PhysicalAdapter` e
+  `PNPDeviceID` fora de `ROOT\`; descarta nomes com Virtual Ethernet, VMware Virtual, VirtualBox,
+  TAP-, VPN, Loopback, Bluetooth, WAN Miniport e Npcap; IPv4 válido que não seja `169.254.*`;
+  `dhcp` e `gateway` (há IPv4 em `DefaultIPGateway`).
+- Gera o JSON (`formato`, `versao` 1, `coletadoEm` em ISO 8601 com fuso, ...). Cultura
+  invariante para ponto decimal, seja qual for o idioma do Windows. `versao` e `build` do SO só
+  entram se existirem (o validador não aceita `null`).
+- Mostra um resumo na tela e, no modo normal, **copia o JSON** (`Set-Clipboard`) e salva
+  `coleta-<hostname>.json` (UTF-8 sem BOM) na pasta atual; se a pasta não for gravável, usa a
+  temporária; se nenhuma, só avisa. `-SomenteMostrar` mostra tudo e o texto, sem copiar nem salvar.
+- **Sem dados indispensáveis** (hostname, processador, memória, SO): erro vermelho, código de saída 1
+  e nada é copiado nem salvo. Discos ou placas ausentes só geram aviso (o JSON aceita listas vazias).
+- Um erro em uma parte (ex.: tipo do disco) vira aviso amarelo e não derruba o resto.
+
+### 12.3 Roteiro de teste no Windows (usuário comum)
+
+Ver a resposta desta etapa; o roteiro é: conferir que a sessão não é administrador; rodar com
+`-SomenteMostrar`; rodar pelo `coletar.cmd`; conferir a tela, a área de transferência e o arquivo
+contra o Gerenciador de Tarefas, `ipconfig /all` e `winver`; repetir em máquina com 2 discos e com
+Wi-Fi + cabo; devolver o `coleta-<hostname>.json` para validar no back (`resolve`).
+
+### 12.4 Resultado do teste (17/12/2026)
+
+Testado por Willian em **3 computadores Windows 10 Education 22H2** (usuário comum). O script
+rodou nos 3; os 3 JSONs passam no `ComputerCollectionSchema` do back.
+
+| Máquina | Resultado | Observação |
+|---|---|---|
+| `DESKTOP-DECPTNO` | ok | 2 discos SSD (250,06 e 120,03 GB; só o primeiro com `sistema: true`), 16 GB, 1 placa estática |
+| `DI-GUSTAVO` | ok | 1 SSD de 480,1 GB, 32 GB, 1 placa DHCP |
+| `PC-ESTARIARIO` | **falhou no `.cmd`**, ok depois | `'powershell' não é reconhecido` (o PATH da máquina não tinha a pasta do PowerShell). Rodou com o caminho completo: 1 SSD de 240,05 GB, 16 GB, 1 placa DHCP |
+
+### 12.5 Falha do PATH e correção
+
+- **Causa:** `coletar.cmd` chamava `powershell.exe` pelo PATH, e em uma das máquinas o PATH não
+  tem `...\WindowsPowerShell\v1.0\`.
+- **Correção:** o `.cmd` chama `"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"`. O
+  teste `coleta-scripts.test.ts` exige o caminho completo e uma única linha de comando com
+  PowerShell, para a chamada solta não voltar.
+- **Não testado:** o `.cmd` corrigido ainda não foi rodado na máquina `PC-ESTARIARIO` (ela
+  rodou o PowerShell à mão, com o caminho completo).
+
+### 12.6 Ainda não verificado
+
+- Confirmado no teste real: as classes `Win32_*` e `MSFT_PhysicalDisk` leem sem administrador, o
+  disco do C: é achado (`sistema: true` só em um disco) e o JSON passa no validador. Sem relato
+  de problema com `Set-Clipboard` e acentos, mas não conferi o que apareceu na tela.
+- Só Windows 10 Education 22H2 foi testado: Windows 11, Home/Pro, notebook com Wi-Fi + cabo e
+  discos NVMe não foram vistos.
+- Máquinas em VM, com RAID/Storage Spaces ou com disco só USB podem dar `DESCONHECIDO` ou lista
+  vazia; o formulário trata isso, mas não foi visto na prática.
+
 ## Pendências fora deste plano
 
 - **HTTP × HTTPS:** o Willian cogita passar para HTTP. Hoje o contexto registra "manter
@@ -538,6 +612,8 @@ mudaram, então os dois arquivos idênticos do back e do front seguem iguais.
   no levantamento, sem campos novos, técnico cadastra no próprio computador. Plano trocado
   para "colar/importar" e dados limitados a processador, disco, memória, SO, IP e MAC.
 - 2026-12-16: hostname confirmado na coleta. Plano aprovado.
+- 2026-12-17: etapa 5 testada em 3 Windows (2 ok, 1 falhou pelo PATH). `coletar.cmd` passa a chamar o PowerShell pelo caminho completo; teste trava isso (12.4 a 12.6).
+- 2026-12-16: etapa 5 (escrita, não executada): `coleta-netmanager.ps1`, `coletar.cmd`, `.gitattributes`, teste de formato (seção 12). Willian quer o selo "via coleta" na auditoria (etapa 6).
 - 2026-12-16: etapa 4: `source: "coleta"` na auditoria (seção 11), `permissoes.md` com regra e Histórico.
 - 2026-12-16: etapa 3 (back): conferência de IP, MAC e hostname na mesma rota (seção 10), testada com o back rodando. Decisão: modelo do processador nas notes, só acrescentando (9.4).
 - 2026-12-16: etapa 2: listas de memória com 6/24/48GB (front), `backend.md` corrigido (commit à parte), rota `resolve` no back (seção 9).

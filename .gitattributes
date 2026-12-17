@@ -1,0 +1,4 @@
+# Os scripts de coleta rodam no Windows: precisam de CRLF (e o .ps1, de UTF-8 com BOM,
+# que o Git não impõe: ver src/lib/coleta-scripts.test.ts).
+public/scripts/*.ps1 text eol=crlf
+public/scripts/*.cmd text eol=crlf
