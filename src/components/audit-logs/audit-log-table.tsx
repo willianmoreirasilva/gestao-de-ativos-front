@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { AuditLog } from "@/types/audit";
 
 import { AuditLogActionBadge } from "./audit-log-action-badge";
+import { AuditLogSourceBadge } from "./audit-log-source-badge";
 
 interface AuditLogTableProps {
     logs: AuditLog[];
@@ -90,9 +91,14 @@ export function AuditLogTable({
                                         </div>
                                     </td>
                                     <td className="py-3.5 px-4 whitespace-nowrap">
-                                        <AuditLogActionBadge
-                                            action={log.action}
-                                        />
+                                        <div className="flex items-center gap-1.5">
+                                            <AuditLogActionBadge
+                                                action={log.action}
+                                            />
+                                            <AuditLogSourceBadge
+                                                details={log.details}
+                                            />
+                                        </div>
                                     </td>
 
                                     <td className="py-3.5 px-4 font-semibold text-foreground whitespace-nowrap">

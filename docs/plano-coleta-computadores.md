@@ -1,8 +1,9 @@
 # Plano: Fase 1 — script de coleta para computadores
 
-Situação: **etapas 1 a 5 escritas em 16/12/2026** (seções 8 a 12); a etapa 5 (script) está
-**escrita, mas ainda não foi executada em um Windows**: aguarda o teste do Willian (12.3) e o ok.
-Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2, 3 e 4 commitadas; a 5 não.
+Situação: **etapas 1 a 6 feitas** (seções 8 a 13). A 5 (script) foi testada em 3 Windows em
+17/12/2026 e está commitada; a 6 (front) está escrita e **aguarda o ok do Willian para commit**.
+Falta a etapa 7 (quadro "Atual × Coletado" na edição).
+Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2 a 5 commitadas.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
 
 Legenda: **[SUPOSIÇÃO]** = deduzido dos documentos, ainda não conferido. **[CONFIRMADO]** e
@@ -417,6 +418,11 @@ constante. Efeito colateral aceito: o modal de edição tinha uma lista menor (4
   `CPU` nem `@ 2.90GHz`), então o front só monta `CPU coletada: ${collected}`. Vale também quando
   o processador não casa com o catálogo (`Intel N100`).
 - Na edição ("Atual × Coletado", etapa 7), a linha é uma opção à parte do quadro.
+- **Discos adicionais (Willian, 17/12):** o disco do sistema vai para o campo Disco; os demais
+  discos coletados entram nas notes, **no mesmo esquema da CPU** (só acrescenta, sem repetir linha
+  idêntica): `Disco adicional coletado: SSD 120 GB`. Se o script não marcou nenhum disco como do
+  sistema, todos entram como `Disco coletado: ...`. Sem campo novo e sem migration. Texto do disco
+  igual ao que o back mostra (`SSD 250 GB`, `HDD 1 TB`, `NVMe M.2 512 GB`).
 
 ## 10. Etapa 3 — feita em 16/12/2026 (back)
 
@@ -577,7 +583,7 @@ rodou nos 3; os 3 JSONs passam no `ComputerCollectionSchema` do back.
 |---|---|---|
 | `DESKTOP-DECPTNO` | ok | 2 discos SSD (250,06 e 120,03 GB; só o primeiro com `sistema: true`), 16 GB, 1 placa estática |
 | `DI-GUSTAVO` | ok | 1 SSD de 480,1 GB, 32 GB, 1 placa DHCP |
-| `PC-ESTARIARIO` | **falhou no `.cmd`**, ok depois | `'powershell' não é reconhecido` (o PATH da máquina não tinha a pasta do PowerShell). Rodou com o caminho completo: 1 SSD de 240,05 GB, 16 GB, 1 placa DHCP |
+| `PC-ESTARIARIO` | **falhou no `.cmd`**; ok com o `.cmd` corrigido | `'powershell' não é reconhecido` (o PATH da máquina não tinha a pasta do PowerShell). Com o caminho completo, e depois com o duplo clique no `.cmd` corrigido: 1 SSD de 240,05 GB, 16 GB, 1 placa DHCP |
 
 ### 12.5 Falha do PATH e correção
 
@@ -586,8 +592,8 @@ rodou nos 3; os 3 JSONs passam no `ComputerCollectionSchema` do back.
 - **Correção:** o `.cmd` chama `"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"`. O
   teste `coleta-scripts.test.ts` exige o caminho completo e uma única linha de comando com
   PowerShell, para a chamada solta não voltar.
-- **Não testado:** o `.cmd` corrigido ainda não foi rodado na máquina `PC-ESTARIARIO` (ela
-  rodou o PowerShell à mão, com o caminho completo).
+- **Confirmado (17/12):** o `coletar.cmd` corrigido foi testado com duplo clique na
+  `PC-ESTARIARIO` (a máquina que falhou) e funcionou.
 
 ### 12.6 Ainda não verificado
 
@@ -598,6 +604,69 @@ rodou nos 3; os 3 JSONs passam no `ComputerCollectionSchema` do back.
   discos NVMe não foram vistos.
 - Máquinas em VM, com RAID/Storage Spaces ou com disco só USB podem dar `DESCONHECIDO` ou lista
   vazia; o formulário trata isso, mas não foi visto na prática.
+
+## 13. Etapa 6 — feita em 17/12/2026 (front)
+
+### 13.1 O que foi feito
+
+- **Botão "Importar coleta"** no cadastro de computador (`assets/computers/add`), com o diálogo
+  `import-collection-dialog.tsx`:
+  1. instruções e links para baixar `coletar.cmd` e `coleta-netmanager.ps1` (`/scripts/...`);
+  2. campo para colar o JSON ou escolher o arquivo (aceita BOM);
+  3. "Conferir coleta" chama a action `resolveComputerCollectionAction` (rota `resolve`; nada é gravado);
+  4. resumo (hostname, sistema, processador, memória, disco), escolha da placa (a sugerida vem
+     marcada; várias placas = botões de opção) e avisos; "Preencher formulário" aplica.
+- **Preenchimento (`buildCollectionFill`, em `src/lib/computer-collection.ts`):** só toca nos campos
+  que a coleta trouxe; item sem correspondência no catálogo **não apaga** o que já está no campo e
+  vira aviso com o texto coletado. IP: só vai para o modo manual se o back disse `available`; os
+  outros estados viram aviso com a mensagem do back. Hostname e MAC duplicados viram aviso (com o
+  patrimônio, ou "sem permissão para ver qual" para papéis que não veem o computador). DHCP gera
+  aviso informativo.
+- **Destaque:** os campos preenchidos ficam com fundo e anel verdes (`ComputerSpecsFormBlock`,
+  prop `highlighted`) e há um quadro "Preenchido por coleta" com os avisos acima do formulário.
+- **Notes:** `CPU coletada: <modelo>` e `Disco adicional coletado: <tipo tamanho>` (9.4), só
+  acrescentando; importar de novo não repete.
+- **`source: "coleta"`:** `createComputerAssetAction(payload, { source: "coleta" })` manda o campo
+  no topo do corpo (fora de `computer`, por causa do `.strict()`); sem importação, o campo não vai.
+- **Selo "via coleta" na auditoria:** `AuditLogSourceBadge` na lista (coluna Ação) e no modal de
+  detalhes, quando `details.source = "coleta"`.
+- **Fora desta etapa:** a edição ("Atual × Coletado", etapa 7) e o envio de `source` na edição.
+
+### 13.2 Verificação
+
+- Front: `pnpm typecheck`, `pnpm lint` (0 erros, 16 avisos antigos) e `pnpm test`. Testes novos:
+  `computer-collection.test.ts` (leitura do JSON, notes, discos adicionais, preenchimento e avisos),
+  `computer-collection.action.test.ts` (servidor HTTP real: `source` no corpo, rota e `assetId`),
+  `import-collection-dialog.test.tsx` e `audit-log-source-badge.test.tsx`.
+- **Teste real com o back compilado** (porta 3015, banco `assets_test`, usuários ADMIN e USER
+  temporários, catálogo e rede 10.172.254.0/24 com os IPs das 3 máquinas), pela API e não pelo navegador:
+  1. `resolve` da `DESKTOP-DECPTNO` (ADMIN): IP `available`, sem duplicados;
+  2. `POST /api/assets` como o front monta (com `source: "coleta"`, notes, IP): 201;
+  3. o **mesmo JSON de novo**: ADMIN vê hostname duplicado e MAC duplicado (com o `assetId`) e IP
+     `in_use`; USER vê os mesmos avisos **sem identificar o ativo** (`assetId` nulo) e IP `unavailable`;
+  4. com `assetId` (edição do mesmo computador): sem duplicados e IP `own`;
+  5. auditoria: o registro CREATE tem `details.source = "coleta"`; um cadastro sem `source` não tem a chave.
+- **Banco de dev:** o cadastro do teste foi feito no `assets_test`, não no de dev (sem senha de
+  usuário de dev e a regra de não criar usuário temporário lá). Os dados de teste ficaram no `assets_test`.
+
+### 13.3 Não testado
+
+- O fluxo no **navegador** (abrir o diálogo, ver o destaque verde, salvar, ver o selo): só testes
+  de componente (jsdom) e a API real. O visual do destaque não foi visto.
+- Chave `source` na tela de auditoria com o back de verdade: o selo foi testado com dados de exemplo.
+- Papéis CAM_OPERATOR e SUPERADM na importação (a rota foi testada com ADMIN e USER).
+
+### 13.4 Antes do deploy: conferir o catálogo de produção (só leitura)
+
+No servidor, com a `DATABASE_URL` da produção (nada é alterado; a coluna `existe` deve ser `t`
+nas 5 linhas):
+
+```bash
+psql "$DATABASE_URL" -At -c "select v.n as item, exists(select 1 from \"OperatingSystem\" o where o.name = v.n) as existe from (values ('Windows 10 Education')) v(n) union all select v.n, exists(select 1 from \"Disk\" d where d.name = v.n) from (values ('120GB SSD'),('240GB SSD'),('250GB SSD'),('480GB SSD')) v(n);"
+```
+
+**Conferido (17/12/2026, banco `netmanager` de produção, pelo Willian):** `Windows 10 Education` e `120GB SSD`, `240GB SSD`, `250GB SSD`, `480GB SSD` existem. No banco de dev o resultado também é `t` nas 5 linhas. Item faltando na produção não quebra a
+importação: o campo fica sem sugestão e o técnico escolhe (ou o item é cadastrado em Configurações).
 
 ## Pendências fora deste plano
 
@@ -612,7 +681,8 @@ rodou nos 3; os 3 JSONs passam no `ComputerCollectionSchema` do back.
   no levantamento, sem campos novos, técnico cadastra no próprio computador. Plano trocado
   para "colar/importar" e dados limitados a processador, disco, memória, SO, IP e MAC.
 - 2026-12-16: hostname confirmado na coleta. Plano aprovado.
-- 2026-12-17: etapa 5 testada em 3 Windows (2 ok, 1 falhou pelo PATH). `coletar.cmd` passa a chamar o PowerShell pelo caminho completo; teste trava isso (12.4 a 12.6).
+- 2026-12-17: etapa 6 (front): importar coleta, discos adicionais nas notes, `source: "coleta"` e selo na auditoria (seção 13).
+- 2026-12-17: etapa 5 testada em 3 Windows (2 ok, 1 falhou pelo PATH; o `.cmd` corrigido foi confirmado por duplo clique na máquina que falhou). `coletar.cmd` passa a chamar o PowerShell pelo caminho completo; teste trava isso (12.4 a 12.6).
 - 2026-12-16: etapa 5 (escrita, não executada): `coleta-netmanager.ps1`, `coletar.cmd`, `.gitattributes`, teste de formato (seção 12). Willian quer o selo "via coleta" na auditoria (etapa 6).
 - 2026-12-16: etapa 4: `source: "coleta"` na auditoria (seção 11), `permissoes.md` com regra e Histórico.
 - 2026-12-16: etapa 3 (back): conferência de IP, MAC e hostname na mesma rota (seção 10), testada com o back rodando. Decisão: modelo do processador nas notes, só acrescentando (9.4).

@@ -29,6 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/users/field-error";
 import { MEMORY_OPTIONS } from "@/lib/memory-options";
+import { cn } from "@/lib/utils";
 import { OptionItem } from "@/types/assets";
 
 interface ComputerSpecsFormBlockProps<TFieldValues extends FieldValues> {
@@ -40,14 +41,22 @@ interface ComputerSpecsFormBlockProps<TFieldValues extends FieldValues> {
         disks: OptionItem[];
     };
     disabled?: boolean;
+    /** Campos preenchidos por "Importar coleta": ficam destacados até o técnico conferir */
+    highlighted?: readonly string[];
 }
+
+const HIGHLIGHT_CLASS =
+    "rounded-lg ring-1 ring-emerald-500/50 bg-emerald-500/5 p-1.5";
 
 export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
     control,
     setValue,
     options,
     disabled = false,
+    highlighted = [],
 }: ComputerSpecsFormBlockProps<TFieldValues>) {
+    const hl = (name: string, base = "") =>
+        cn(base, highlighted.includes(name) && HIGHLIGHT_CLASS);
     const notesValue = useWatch({
         control,
         name: "notes" as Path<TFieldValues>,
@@ -70,7 +79,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"hostname" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem>
+                        <FormItem className={hl("hostname", "")}>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
                                 Hostname Interno *
                             </FormLabel>
@@ -129,7 +138,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"osId" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem className="flex flex-col">
+                        <FormItem className={hl("osId", "flex flex-col")}>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
                                 Sistema Operacional
                             </FormLabel>
@@ -155,7 +164,9 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"processorId" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem className="flex flex-col">
+                        <FormItem
+                            className={hl("processorId", "flex flex-col")}
+                        >
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <Cpu size={14} className="text-zinc-400" />
                                 Processador (CPU)
@@ -182,7 +193,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"memory" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem>
+                        <FormItem className={hl("memory", "")}>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <Laptop size={14} className="text-zinc-400" />
                                 Memória RAM Instalada
@@ -231,7 +242,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"diskId" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem className="flex flex-col">
+                        <FormItem className={hl("diskId", "flex flex-col")}>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
                                 <HardDrive
                                     size={14}
@@ -290,7 +301,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                     control={control}
                     name={"mac" as Path<TFieldValues>}
                     render={({ field, fieldState }) => (
-                        <FormItem>
+                        <FormItem className={hl("mac", "")}>
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
                                 Endereço MAC Físico
                             </FormLabel>
@@ -320,7 +331,7 @@ export function ComputerSpecsFormBlock<TFieldValues extends FieldValues>({
                 control={control}
                 name={"notes" as Path<TFieldValues>}
                 render={({ field }) => (
-                    <FormItem className="pt-1">
+                    <FormItem className={hl("notes", "pt-1")}>
                         <div className="flex items-center justify-between">
                             <FormLabel className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
                                 Notas e Observações

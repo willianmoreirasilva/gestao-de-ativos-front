@@ -59,6 +59,8 @@ export async function updateComputerSpecsAction(
 
 export async function createComputerAssetAction(
     formData: ComputerFormValues,
+    // "coleta": o formulário foi preenchido por "Importar coleta" (vai para a auditoria)
+    options?: { source?: "coleta" },
 ): Promise<ActionResult> {
     try {
         const api = await getServerApi();
@@ -100,6 +102,7 @@ export async function createComputerAssetAction(
 
         const payload = {
             type: "COMPUTER",
+            ...(options?.source ? { source: options.source } : {}),
             patrimony: sanitizeNullable(formData.patrimony),
             departmentId: sanitizeNullable(formData.departmentId),
             locationId: sanitizeNullable(
