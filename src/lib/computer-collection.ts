@@ -172,6 +172,9 @@ export function buildCollectionFill(
     resolved: ComputerCollectionResolved,
     cardIndex: number | null,
     currentNotes: string | null | undefined,
+    // Edição: o IP não é alterado pelo quadro (fica em Conectividade), então
+    // os avisos de IP não se aplicam
+    options?: { skipIp?: boolean },
 ): CollectionFill {
     const values: CollectionFill["values"] = {};
     const warnings: CollectionWarning[] = [];
@@ -241,7 +244,9 @@ export function buildCollectionFill(
                 text: `O MAC ${card.mac} já está cadastrado em ${describeDuplicates([card.duplicate])}.`,
             });
         }
-        if (card.ip.state === "available") {
+        if (options?.skipIp) {
+            // sem aviso de IP
+        } else if (card.ip.state === "available") {
             ip = card.ipv4;
         } else if (card.ip.state !== "own") {
             warnings.push({
@@ -249,7 +254,7 @@ export function buildCollectionFill(
                 text: `O IP ${card.ipv4} não foi preenchido: ${card.ip.message ?? IP_FALLBACK_TEXT[card.ip.state] ?? "indisponível"}.`,
             });
         }
-        if (card.dhcp) {
+        if (card.dhcp && !options?.skipIp) {
             warnings.push({
                 level: "info",
                 text: `A placa usa DHCP: o IP ${card.ipv4} pode mudar. Confira se ele está reservado.`,
@@ -269,6 +274,138 @@ export function buildCollectionFill(
         filled: Object.keys(values) as CollectionField[],
         warnings,
     };
+}
+
+// --- Edição: quadro "Atual × Coletado" -----------------------------------
+
+export interface CollectionCurrentValue {
+    /** Valor do formulário (id, texto, MAC) */
+    value: string;
+    /** O que aparece para o técnico (nome do catálogo, "—" se vazio) */
+    label: string;
+}
+
+export type CollectionCurrent = Partial<
+    Record<CollectionField, CollectionCurrentValue>
+>;
+
+export interface CollectionDiffRow {
+    field: CollectionField;
+    label: string;
+    current: string;
+    /** Texto do que foi coletado (ou "sem correspondência ...") */
+    collected: string;
+    /** Valor a gravar no formulário; null se a coleta não trouxe correspondência */
+    value: string | null;
+    /** A coleta traz valor e ele é diferente do atual */
+    changed: boolean;
+}
+
+export interface CollectionDiff {
+    rows: CollectionDiffRow[];
+    warnings: CollectionWarning[];
+}
+
+const FIELD_LABELS: Record<CollectionField, string> = {
+    hostname: "Hostname",
+    osId: "Sistema operacional",
+    processorId: "Processador",
+    memory: "Memória RAM",
+    diskId: "Disco",
+    mac: "MAC",
+    notes: "Notas (modelo da CPU e discos adicionais)",
+};
+
+const normalizeMac = (mac: string) =>
+    mac.trim().toUpperCase().replace(/-/g, ":");
+
+function sameValue(field: CollectionField, a: string, b: string): boolean {
+    if (field === "mac") return normalizeMac(a) === normalizeMac(b);
+    if (field === "hostname")
+        return a.trim().toLowerCase() === b.trim().toLowerCase();
+    return a === b;
+}
+
+/**
+ * Edição de um computador já cadastrado: cada campo coletado ao lado do atual.
+ * `changed` marca onde a coleta traz um valor diferente; só esses vêm marcados
+ * no quadro. O IP fica de fora (é alterado em Conectividade).
+ */
+export function buildCollectionDiff(
+    collection: ComputerCollection,
+    resolved: ComputerCollectionResolved,
+    cardIndex: number | null,
+    current: CollectionCurrent,
+): CollectionDiff {
+    const fill = buildCollectionFill(
+        collection,
+        resolved,
+        cardIndex,
+        current.notes?.value,
+        { skipIp: true },
+    );
+
+    const collectedText: Partial<Record<CollectionField, string>> = {
+        hostname: resolved.hostname,
+        osId:
+            resolved.operatingSystem.suggested?.name ??
+            `sem correspondência (${resolved.operatingSystem.collected})`,
+        processorId:
+            resolved.processor.suggested?.name ??
+            `sem correspondência (${resolved.processor.collected})`,
+        memory:
+            resolved.memory.suggested ??
+            `sem opção (${resolved.memory.collected})`,
+        diskId:
+            resolved.disk.suggested?.name ??
+            `sem correspondência (${resolved.disk.collected ?? "não encontrado"})`,
+    };
+    const card =
+        cardIndex === null ? null : (resolved.cards[cardIndex] ?? null);
+    if (card) collectedText.mac = card.mac;
+
+    const order: CollectionField[] = [
+        "hostname",
+        "osId",
+        "processorId",
+        "memory",
+        "diskId",
+        "mac",
+    ];
+    const rows: CollectionDiffRow[] = [];
+    for (const field of order) {
+        const text = collectedText[field];
+        if (text === undefined) continue; // sem placa: MAC não vem
+        const value = fill.values[field] ?? null;
+        const cur = current[field];
+        rows.push({
+            field,
+            label: FIELD_LABELS[field],
+            current: cur?.label || "—",
+            collected: text,
+            value,
+            changed:
+                value !== null && !sameValue(field, cur?.value ?? "", value),
+        });
+    }
+
+    // Linhas de CPU e discos extras: opção à parte, só acrescenta nas notas
+    const noteLines = collectionNoteLines(collection, resolved);
+    const currentNotes = current.notes?.value ?? "";
+    const newNotes = appendNoteLines(currentNotes, noteLines);
+    const existing = new Set(currentNotes.split(/\r?\n/).map((l) => l.trim()));
+    const toAdd = noteLines.filter((l) => !existing.has(l.trim()));
+    rows.push({
+        field: "notes",
+        label: FIELD_LABELS.notes,
+        current:
+            toAdd.length === 0 ? "já tem estas linhas" : "não será apagado",
+        collected: toAdd.length === 0 ? noteLines.join("\n") : toAdd.join("\n"),
+        value: newNotes,
+        changed: toAdd.length > 0,
+    });
+
+    return { rows, warnings: fill.warnings };
 }
 
 // --- Auditoria -----------------------------------------------------------

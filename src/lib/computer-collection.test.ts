@@ -7,6 +7,7 @@ import type {
 
 import {
     appendNoteLines,
+    buildCollectionDiff,
     buildCollectionFill,
     collectionNoteLines,
     formatCollectedDisk,
@@ -308,5 +309,96 @@ describe("formatCollectionText", () => {
         expect(formatCollectionText("[1,2]")).toBeNull();
         expect(formatCollectionText('"texto"')).toBeNull();
         expect(formatCollectionText("")).toBeNull();
+    });
+});
+
+describe("buildCollectionDiff (edição)", () => {
+    const same = {
+        hostname: { value: "desktop-decptno", label: "desktop-decptno" },
+        osId: { value: "o1", label: "Windows 10 Education" },
+        processorId: { value: "p1", label: "Intel Core i5" },
+        memory: { value: "16GB", label: "16GB" },
+        diskId: { value: "d1", label: "250GB SSD" },
+        mac: { value: "40-b0-76-9e-d7-27", label: "40-b0-76-9e-d7-27" },
+        notes: {
+            value: "CPU coletada: Intel Core i5-7400\nDisco adicional coletado: SSD 120 GB",
+            label: "texto existente",
+        },
+    };
+    const row = (diff: ReturnType<typeof buildCollectionDiff>, f: string) =>
+        diff.rows.find((r) => r.field === f)!;
+
+    it("nada mudou: nenhuma linha vem marcada (hostname e MAC sem diferenciar caixa e separador)", () => {
+        const diff = buildCollectionDiff(collection, resolved, 0, same);
+        expect(diff.rows.filter((r) => r.changed)).toEqual([]);
+    });
+
+    it("marca só o que mudou e traz o valor a gravar", () => {
+        const diff = buildCollectionDiff(collection, resolved, 0, {
+            ...same,
+            memory: { value: "8GB", label: "8GB" },
+            diskId: { value: "", label: "—" },
+        });
+        expect(
+            diff.rows.filter((r) => r.changed).map((r) => [r.field, r.value]),
+        ).toEqual([
+            ["memory", "16GB"],
+            ["diskId", "d1"],
+        ]);
+        expect(row(diff, "memory").current).toBe("8GB");
+    });
+
+    it("CPU e discos extras são uma linha à parte e só acrescentam", () => {
+        const diff = buildCollectionDiff(collection, resolved, 0, {
+            ...same,
+            notes: { value: "Sala 2", label: "texto existente" },
+        });
+        const notes = row(diff, "notes");
+        expect(notes.changed).toBe(true);
+        expect(notes.value).toBe(
+            "Sala 2\nCPU coletada: Intel Core i5-7400\nDisco adicional coletado: SSD 120 GB",
+        );
+    });
+
+    it("sem correspondência no catálogo: mostra o texto coletado e não permite aplicar", () => {
+        const diff = buildCollectionDiff(
+            collection,
+            {
+                ...resolved,
+                processor: { suggested: null, collected: "Intel N100" },
+            },
+            0,
+            same,
+        );
+        const cpu = row(diff, "processorId");
+        expect(cpu.value).toBeNull();
+        expect(cpu.changed).toBe(false);
+        expect(cpu.collected).toContain("Intel N100");
+    });
+
+    it("sem placa não há linha de MAC; não fala de IP", () => {
+        const diff = buildCollectionDiff(
+            collection,
+            {
+                ...resolved,
+                cards: [
+                    {
+                        ...resolved.cards[0],
+                        ip: { state: "in_use", message: "indisponível" },
+                        dhcp: true,
+                    },
+                ],
+            },
+            0,
+            same,
+        );
+        expect(diff.warnings.some((w) => w.text.includes("IP"))).toBe(false);
+        const none = buildCollectionDiff(
+            collection,
+            { ...resolved, cards: [] },
+            null,
+            same,
+        );
+        expect(none.rows.some((r) => r.field === "mac")).toBe(false);
     });
 });

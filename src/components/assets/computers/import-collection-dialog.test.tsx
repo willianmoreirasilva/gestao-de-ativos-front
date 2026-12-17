@@ -205,4 +205,57 @@ describe("ImportCollectionDialog", () => {
             "/scripts/coleta-netmanager.ps1",
         ]);
     });
+
+    describe("edição (Atual × Coletado)", () => {
+        const current = {
+            hostname: { value: "PC-01", label: "PC-01" },
+            osId: { value: "o", label: "Windows 10 Education" },
+            processorId: { value: "p", label: "Intel Core i5" },
+            memory: { value: "8GB", label: "8GB" },
+            diskId: { value: "", label: "—" },
+            mac: { value: "AA:AA:AA:AA:AA:02", label: "AA:AA:AA:AA:AA:02" },
+            notes: { value: "", label: "vazio" },
+        };
+
+        async function analyze() {
+            resolveMock.mockResolvedValue({ success: true, data: resolved });
+            const onApply = vi.fn();
+            render(
+                <ImportCollectionDialog
+                    open
+                    onOpenChange={() => {}}
+                    onApply={onApply}
+                    edit={{ assetId: "a1", current }}
+                />,
+            );
+            fireEvent.change(screen.getByLabelText("JSON da coleta"), {
+                target: { value: json },
+            });
+            fireEvent.click(screen.getByText("Conferir coleta"));
+            await waitFor(() =>
+                expect(screen.getByLabelText("Atual × Coletado")).toBeTruthy(),
+            );
+            return onApply;
+        }
+
+        it("confere passando o assetId e marca só o que mudou", async () => {
+            await analyze();
+            expect(resolveMock).toHaveBeenCalledWith(expect.anything(), "a1");
+            const box = (name: string) =>
+                screen.getByLabelText(`Aplicar ${name}`) as HTMLInputElement;
+            expect(box("Memória RAM").checked).toBe(true);
+            expect(box("Hostname").checked).toBe(false);
+            expect(box("Hostname").disabled).toBe(true);
+            expect(box("Sistema operacional").disabled).toBe(true);
+        });
+
+        it("aplica só os campos que continuam marcados", async () => {
+            const onApply = await analyze();
+            fireEvent.click(screen.getByLabelText("Aplicar Memória RAM"));
+            fireEvent.click(screen.getByText(/Aplicar selecionados \(\d+\)/));
+            const selected = onApply.mock.calls[0][1] as string[];
+            expect(selected).not.toContain("memory");
+            expect(selected).toContain("notes");
+        });
+    });
 });
