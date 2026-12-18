@@ -1,6 +1,6 @@
 # Plano: Fase 2 — descoberta pela rede (SNMP nos switches)
 
-Situação: **desenho aprovado pelo Willian (18/12/2026); nenhum código foi escrito.** Próximo passo: etapa 0 (sondagem somente leitura da produção e switch de bancada; **nenhum switch de produção será configurado**).
+Situação: **PAUSADA até 18/01/2027** (decisão do Willian, 18/12/2026): falta o cabo console para zerar o switch de bancada (Dell N3048P). Desenho aprovado; nenhum código escrito; **nenhum switch de produção será configurado**. Ao retomar: etapa 0 (sondagem somente leitura da produção e switch de bancada).
 Origem: Fase 2 de `docs/plano-inventario-monitoramento.md`. Este plano segue o formato do `docs/plano-coleta-computadores.md` (etapas pequenas, um commit por etapa, parar para "ok" em cada uma).
 
 Legenda: **[CONFERIDO]** = visto no código dos dois repositórios; **[SUPOSIÇÃO]** = deduzido, depende de um switch real ou de uma biblioteca que ainda não foi testada.
@@ -207,6 +207,7 @@ Recomendação: **começar por A** (é a que o plano geral previu e responde "o 
 ### 8.2 Frente 0b: switch de bancada (único em que o SNMP é configurado)
 
 - **Requisitos do switch:** gerenciável, com SNMP, **isolado da produção** (sem uplink para a rede real), com IP de gerência na **mesma rede do computador de desenvolvimento** (o back de dev precisa alcançá-lo por UDP 161), idealmente de um modelo que exista na produção (6248, HP 1910/1920, 3024/3048).
+- **Switch de bancada escolhido (18/12/2026): Dell Networking N3048P** (linha N, 48 portas PoE+, L3). Ele **não é** um dos modelos da produção lembrados (6248, 3024/3048, HP 1910/1920): as fixtures dele cobrem só a linha N; as da produção vêm da sondagem 0a. **Bloqueio:** o switch tem configuração anterior e falta o **cabo console** para restaurá-la ao padrão de fábrica; **sem isso não será configurado e a Fase 2 fica parada até 18/01/2027**. (A linha N, pelo artigo da Dell, aceita SNMP v3 com AES; confirmar na retomada.)
 - **Configuração:** quando o Willian disser o modelo, o plano passa os comandos de **SNMP somente leitura só para esse switch**, com community/usuário **de teste** (que não existe em produção) e, onde o equipamento permitir, restrição ao IP do computador de dev.
 - **Uso:** desenvolver e testar as etapas 1 a 3 (cliente SNMP, credencial guardada, "Consultar switch") **no ambiente de desenvolvimento**, com a credencial do switch de teste. A community de produção **não entra** no banco de desenvolvimento.
 - **Fixtures:** `snmpwalk` do switch de bancada e das sondagens de produção (0a), guardados em `src/**/fixtures/`. **Anonimizar antes de commitar:** trocar os MACs por valores fictícios (pode-se manter o prefixo/OUI para testar o fabricante), tirar nomes de máquina e qualquer texto que identifique a organização. O repositório não deve conter MAC real.
@@ -249,3 +250,4 @@ Recomendação: **começar por A** (é a que o plano geral previu e responde "o 
 - 2026-12-18: análise escrita (este documento), a partir do plano geral e do código atual dos dois repositórios. Nada alterado. Aguarda o ok do Willian e a etapa 0.
 - 2026-12-18: Willian aprovou o desenho e as decisões 9.1 a 9.5 e 9.7; **9.6 reordenou as etapas** (credenciais cifradas antes do primeiro "Consultar switch"). Registrados os modelos lembrados (HP 1910, HP 1920, Dell PowerConnect 6248, 3024 e 3048) com o que provavelmente suportam e o que confirmar (seção 6A), e as alternativas para MAC → IP (seção 6B).
 - 2026-12-18: **Willian não alterará a configuração dos switches de produção.** Etapa 0 reescrita: (a) sondagem somente leitura da produção com a community existente e (b) switch de bancada, único em que o SNMP será configurado, para desenvolver as etapas 1 a 3 e gerar fixtures (anonimizadas). Decisão 9.4 revisada. Os comandos para o switch de bancada saem quando o Willian disser o modelo.
+- 2026-12-18: **Fase 2 pausada até 18/01/2027.** Switch de bancada: Dell N3048P, sem cabo console para zerar. Nada configurado, nenhuma sondagem executada. Na retomada, passar os comandos de SNMP somente leitura para o N3048P (só o de bancada).
