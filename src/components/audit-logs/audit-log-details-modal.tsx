@@ -2,6 +2,7 @@
 
 import { Activity, Calendar, Check, Copy, Tag } from "lucide-react";
 import React, { useState } from "react";
+import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/avatar/user-avatar";
 import {
@@ -11,6 +12,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { getFormattedEntity } from "@/lib/audit-utils";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 import { isRecord } from "@/lib/utils";
 import type { AuditLog } from "@/types/audit";
 
@@ -48,8 +50,12 @@ export function AuditLogDetailsModal({
         timeStyle: "medium",
     });
 
-    const handleCopyJson = () => {
-        navigator.clipboard.writeText(JSON.stringify(log.details, null, 2));
+    const handleCopyJson = async () => {
+        const ok = await copyToClipboard(JSON.stringify(log.details, null, 2));
+        if (!ok) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };

@@ -23,6 +23,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "@/components/users/confirm-delete-dialog";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 import { AssetItem } from "@/types/assets";
 
 interface ComputerRowItemProps {
@@ -43,11 +44,14 @@ export function ComputerRowItem({ asset }: ComputerRowItemProps) {
 
     const anyDeskCode = asset.computer?.anydesk;
 
-    const copyAnyDesk = (e: React.MouseEvent) => {
+    const copyAnyDesk = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!anyDeskCode) return;
 
-        navigator.clipboard.writeText(anyDeskCode);
+        if (!(await copyToClipboard(anyDeskCode))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         toast.success(`AnyDesk ${anyDeskCode} copiado!`);
     };
 

@@ -27,6 +27,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "@/components/users/confirm-delete-dialog";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 import { AssetItem } from "@/types/assets";
 
 interface CameraRowItemProps {
@@ -42,8 +43,11 @@ export function CameraRowItem({ asset }: CameraRowItemProps) {
     const identifier =
         asset.camera?.hostname || asset.patrimony || "Câmera sem nome";
 
-    const handleCopyMac = (mac: string) => {
-        navigator.clipboard.writeText(mac);
+    const handleCopyMac = async (mac: string) => {
+        if (!(await copyToClipboard(mac))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopied(true);
         toast.success(`MAC ${mac} copiado!`, {
             position: "bottom-right",
