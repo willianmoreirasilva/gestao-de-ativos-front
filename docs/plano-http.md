@@ -1,6 +1,6 @@
 # Plano: trocar HTTPS por HTTP
 
-Situação: **troca concluída e testada em 18/12/2026** (seção 0). Falta só o passo H (desligar o 443 em **17/01/2027**) e atualizar a documentação (seção 2.5).
+Situação: **troca concluída e testada em 18/12/2026** (seção 0). Falta só o passo H (desligar o 443 em **18/01/2027**) e atualizar a documentação (seção 2.5).
 
 ## 0. Resultado (18/12/2026)
 
@@ -11,12 +11,12 @@ A troca de HTTPS por HTTP foi feita **na sexta, 18/12/2026**, numa janela sem ni
 | Passo | Resultado |
 |---|---|
 | C. Backups | `/etc/caddy/Caddyfile.bak-20261218`, `/etc/netmanager/back.env.bak-20261218`, `/etc/netmanager/front.env.bak-20261218` |
-| 0. HSTS | Linha 10 do Caddyfile trocada para `max-age=0`; `caddy validate` e `reload` ok; `curl -skI` mostrou `strict-transport-security: max-age=0`. Cópia **`/etc/caddy/Caddyfile.bak-etapa0`** (Caddyfile com HTTPS e HSTS zerado): é o ponto de volta do desfazer |
+| 0. HSTS | Linha 10 do Caddyfile trocada para `max-age=0`; `caddy validate` e `reload` ok; `curl -skI` mostrou `strict-transport-security: max-age=0`. Cópia **`/etc/caddy/Caddyfile.bak-etapa0`** (Caddyfile com HTTPS e HSTS zerado), **criada pelo Willian antes do E3 e existente no servidor**: é o ponto de volta do desfazer |
 | D. Back | `BETTER_AUTH_URL` e `FRONTEND_URL` em `http://192.168.1.192`; `CORS_ORIGINS=http://192.168.1.192,https://192.168.1.192`; `netmanager-back` reiniciado; login em janela anônima por HTTPS funcionou |
 | E. Front e Caddy | `NEXT_PUBLIC_API_URL=http://192.168.1.192` e `sudo netmanager-deploy` (build do front e reinício dos serviços); Caddyfile novo com site `http://192.168.1.192` (sem HSTS) e bloco `https://192.168.1.192` com `max-age=0`, `Cache-Control: no-store` e **página de aviso (opção A)**, sem redirecionar |
 | F. Testes | Login, copiar (AnyDesk e MAC), download dos scripts e página de aviso no 443: ok |
 
-Combinado e aceito: o 443 fica **30 dias** só com a página de aviso; **desligar em 17/01/2027** (passo H). Observação: 17/01/2027 cai num **domingo**; como o passo H não exige gente usando o sistema, pode ser feito nesse dia, ou na sexta 15/01 ou na segunda 18/01, à escolha do Willian.
+Combinado e aceito: o 443 fica só com a página de aviso até **18/01/2027** (segunda-feira; passo H).
 
 **Desfazer a troca (ordem inversa)**, voltando para HTTPS **com o HSTS zerado** (nunca para o `max-age=31536000`): ver o passo G.
 
@@ -102,7 +102,7 @@ antes do proxy, nunca depois. E a janela é curta, em horário calmo, com a sess
 
 0. **Etapa 0, dias antes da troca: tirar o HSTS** (`max-age=0`, seção 8, etapa 0) e **manter HTTPS por ~7 dias** para os navegadores receberem a ordem de esquecer o HSTS.
    Só depois disso começa a troca. Sem esperar, o 443 redirecionando para HTTP pode virar laço.
-   Cronograma **executado**: etapa 0 e troca na mesma janela, sexta 18/12/2026 (a espera de ~7 dias foi dispensada, porque o HSTS não vale para IP); desligar o 443 em 17/01/2027.
+   Cronograma **executado**: etapa 0 e troca na mesma janela, sexta 18/12/2026 (a espera de ~7 dias foi dispensada, porque o HSTS não vale para IP); desligar o 443 em 18/01/2027.
 1. **Front, código (PR próprio, deploy normal):** `copyToClipboard` nos 9 pontos. Funciona em HTTPS e HTTP; pode ir antes da troca e ser
    verificado em produção ainda com HTTPS. Sem risco para o login.
 2. **Back `.env`:** `CORS_ORIGINS=http://<endereço>,https://<endereço>,...`, `FRONTEND_URL=http://<endereço>`, `BETTER_AUTH_URL=http://<endereço>`.
@@ -164,7 +164,7 @@ sudo ufw status 2>/dev/null || sudo iptables -L -n | head -20
 1. **Endereço:** o IP direto, **`http://192.168.1.192`** (porta 80). É a origem que entra em `CORS_ORIGINS`, `BETTER_AUTH_URL`,
    `FRONTEND_URL` e `NEXT_PUBLIC_API_URL`.
 2. **Transição do 443:** manter por **30 dias** redirecionando de HTTPS para HTTP (302). *(Revisto em 18/12 depois da leitura do servidor: ver a revisão no passo E; a opção A, página de aviso sem redirecionar, é a recomendada por causa do HSTS e do 308 em cache. Decisão do Willian: **opção A**.)* **Data para desligar o 443 = data da troca + 30 dias.**
-   Troca feita em 18/12/2026 → **desligar o 443 em 17/01/2027**.
+   Troca feita em 18/12/2026 → **desligar o 443 em 18/01/2027**.
 3. **Copiar para a área de transferência:** sim, `copyToClipboard` com fallback, num PR do front **antes** da troca (branch `feat/copiar-sem-https`).
 4. **Janela:** depois das 18h num dia de semana. Feita na sexta, 18/12/2026, sem ninguém usando o sistema.
 
@@ -355,7 +355,7 @@ curl -sk https://192.168.1.192/api/ping; echo
 Se só o front estiver com problema, desfazer só o item 3. Se só o Caddy, só o item 1 (com o back em `http://`, o login por HTTPS continua funcionando, porque o cookie sem `Secure` vale nos dois).
 Nunca voltar para o Caddyfile original (`Caddyfile.bak-20261218`, com `max-age=31536000`).
 
-### H. Desligar o 443 (17/01/2027)
+### H. Desligar o 443 (18/01/2027)
 
 Remove o bloco `https://192.168.1.192` do Caddyfile e tira `https://192.168.1.192` do `CORS_ORIGINS`. Depois disso o servidor só atende HTTP (porta 80).
 Quem ainda abrir `https://192.168.1.192` verá "não foi possível conectar"; a página de aviso deixa de existir.
@@ -371,9 +371,9 @@ systemctl is-active netmanager-back netmanager-front caddy
 **H2. Backups:**
 
 ```bash
-sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-antes-h-20270117
-sudo cp -a /etc/netmanager/back.env /etc/netmanager/back.env.bak-antes-h-20270117
-sudo ls -l /etc/caddy/Caddyfile.bak-antes-h-20270117 /etc/netmanager/back.env.bak-antes-h-20270117
+sudo cp -a /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-antes-h-20270118
+sudo cp -a /etc/netmanager/back.env /etc/netmanager/back.env.bak-antes-h-20270118
+sudo ls -l /etc/caddy/Caddyfile.bak-antes-h-20270118 /etc/netmanager/back.env.bak-antes-h-20270118
 ```
 
 **H3. Caddyfile só com o bloco HTTP** (gravar à parte, validar e só então aplicar):
@@ -444,8 +444,8 @@ No navegador (janela anônima, `http://192.168.1.192`): login, painel, copiar, l
 **H6. Desfazer o H** (volta ao estado da transição, com o aviso no 443):
 
 ```bash
-sudo cp -a /etc/caddy/Caddyfile.bak-antes-h-20270117 /etc/caddy/Caddyfile && sudo systemctl reload caddy
-sudo cp -a /etc/netmanager/back.env.bak-antes-h-20270117 /etc/netmanager/back.env && sudo systemctl restart netmanager-back
+sudo cp -a /etc/caddy/Caddyfile.bak-antes-h-20270118 /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo cp -a /etc/netmanager/back.env.bak-antes-h-20270118 /etc/netmanager/back.env && sudo systemctl restart netmanager-back
 ```
 
 **H7. Depois:** atualizar a documentação da seção 2.5 (PR do front) e, passada uma semana estável, apagar os `*.bak-*` do Caddy e dos env. O certificado interno (`tls internal`) e o
@@ -457,4 +457,5 @@ sudo cp -a /etc/netmanager/back.env.bak-antes-h-20270117 /etc/netmanager/back.en
 - 2026-12-18: respostas do Willian (seção 7): IP direto `http://192.168.1.192`, 443 redirecionando por 30 dias, `copyToClipboard` antes da troca, janela depois das 18h em dia de semana. Passo a passo com comandos na seção 8.
 - 2026-12-18: leitura do servidor (env em `/etc/netmanager/*.env`; deploy faz `pnpm build` do front com o `front.env`) e achado do HSTS de 1 ano no Caddyfile. Acrescentada a etapa 0 (HSTS `max-age=0`, ~7 dias em HTTPS, limpeza manual no navegador), revista a transição do 443 (aviso em vez de redirecionar, por causa do HSTS e do 308 em cache) e ajustados os comandos C a H aos caminhos reais. Observação: a RFC 6797 não aplica HSTS a endereço IP; confirmado pelo Willian no Chrome ("Not found" para `192.168.1.192`), etapa 0 mantida como precaução.
 - 2026-12-18: decisões do Willian: opção A para o 443 (aviso sem redirecionar); etapa 0 na segunda 21/12/2026 depois das 18h; serviços `netmanager-back` e `netmanager-front`; rota pública de teste `GET /api/ping` (`{"pong":true}`); HSTS conferido no Chrome ("Not found" para o IP).
-- 2026-12-18: **troca para HTTP concluída e testada** (login, copiar, download dos scripts, página de aviso no 443). Etapa 0 e troca na mesma janela (espera de 7 dias dispensada: HSTS não vale para IP). Ponto de volta: `Caddyfile.bak-etapa0`. Passo H registrado com comandos para 17/01/2027.
+- 2026-12-18: **troca para HTTP concluída e testada** (login, copiar, download dos scripts, página de aviso no 443). Etapa 0 e troca na mesma janela (espera de 7 dias dispensada: HSTS não vale para IP). Ponto de volta: `Caddyfile.bak-etapa0`. Passo H registrado com comandos para 18/01/2027.
+- 2026-12-18: data de desligar o 443 fixada em **18/01/2027** (segunda; antes constava 17/01, um domingo). `Caddyfile.bak-etapa0` confirmado no servidor (criado antes do E3).
