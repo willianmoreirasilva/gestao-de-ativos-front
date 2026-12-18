@@ -5,10 +5,50 @@
 export const HOSTNAME_MAX_LENGTH = 15;
 
 /**
- * Padrão de nomes da organização, mostrado na página de ajuda (ex.:
- * "DEPTO-NNNN"). null enquanto não foi definido: a página mostra um aviso.
+ * Padrão de nomes da organização (definido em 18/12/2026), mostrado na página
+ * de ajuda. null esconde o padrão e a conferência dele.
  */
-export const ORGANIZATION_HOSTNAME_PATTERN: string | null = null;
+export const ORGANIZATION_HOSTNAME_PATTERN: string | null =
+    "SETOR-IDENTIFICACAO";
+
+/** Exemplos mostrados na página de ajuda */
+export const ORGANIZATION_HOSTNAME_EXAMPLES = [
+    "DI-PCWILL",
+    "SECEAD-BALCAO01",
+    "SEC-MARIA",
+    "FINEAD-ANA",
+] as const;
+
+// SETOR-IDENTIFICACAO: duas partes de letras maiúsculas e números, separadas
+// por um hífen (o tamanho total já é conferido por checkHostname)
+const ORGANIZATION_PATTERN_REGEX = /^[A-Z0-9]+-[A-Z0-9]+$/;
+
+/**
+ * Confere o nome contra o padrão da organização. É só um aviso: o Windows
+ * aceita outros nomes e computadores antigos (DESKTOP-XXXX) seguem válidos.
+ * Devolve [] quando está no padrão (ou quando ainda não há padrão).
+ */
+export function checkOrganizationPattern(raw: string): string[] {
+    if (!ORGANIZATION_HOSTNAME_PATTERN || raw.trim() === "") return [];
+    if (ORGANIZATION_PATTERN_REGEX.test(raw)) return [];
+    const problems = [];
+    if (raw !== raw.toUpperCase()) {
+        problems.push(`Use maiúsculas: ${raw.toUpperCase()}.`);
+    }
+    const parts = raw.split("-").filter(Boolean);
+    if (parts.length < 2) {
+        problems.push(
+            `Falta o hífen entre o setor e a identificação (${ORGANIZATION_HOSTNAME_PATTERN}).`,
+        );
+    } else if (raw.split("-").length > 2) {
+        problems.push(
+            `Use um só hífen, entre o setor e a identificação (${ORGANIZATION_HOSTNAME_PATTERN}).`,
+        );
+    }
+    return problems.length > 0
+        ? problems
+        : [`Fora do padrão ${ORGANIZATION_HOSTNAME_PATTERN}.`];
+}
 
 export interface HostnameCheck {
     valid: boolean;

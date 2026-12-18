@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { checkHostname, renameCommand } from "./computer-hostname";
+import {
+    checkHostname,
+    checkOrganizationPattern,
+    ORGANIZATION_HOSTNAME_EXAMPLES,
+    renameCommand,
+} from "./computer-hostname";
 
 describe("checkHostname", () => {
     it.each(["TI-0042", "PC1", "a", "ABCDEFGHIJKLMNO", "Sala-2-PC-07"])(
@@ -43,5 +48,26 @@ describe("renameCommand", () => {
 
     it("não usa wmic (removido no Windows 11 24H2)", () => {
         expect(renameCommand("TI-1")).not.toMatch(/wmic/i);
+    });
+});
+
+describe("padrão da organização (SETOR-IDENTIFICACAO)", () => {
+    it("os exemplos da página seguem o padrão e as regras do Windows", () => {
+        for (const ex of ORGANIZATION_HOSTNAME_EXAMPLES) {
+            expect(checkHostname(ex).valid).toBe(true);
+            expect(checkOrganizationPattern(ex)).toEqual([]);
+        }
+    });
+
+    it.each([
+        ["DESKTOP-DECPTNO", []],
+        ["di-pcwill", ["Use maiúsculas: DI-PCWILL."]],
+        ["PCWILL", ["Falta o hífen"]],
+        ["DI-PC-WILL", ["Use um só hífen"]],
+        ["", []],
+    ])("%j", (name, expected) => {
+        const r = checkOrganizationPattern(name);
+        expect(r.length).toBe(expected.length);
+        expected.forEach((m, i) => expect(r[i]).toContain(m));
     });
 });
