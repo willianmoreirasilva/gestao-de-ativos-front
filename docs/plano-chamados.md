@@ -1,6 +1,6 @@
 # Plano B: chamado aberto pelo funcionário, em página pública (esboço)
 
-Situação: **esboço com as decisões do Willian de 18/12/2026.** Sem IA por enquanto. **Não haverá contas para funcionários:** o chamado é aberto numa **rota pública, sem login**. Não há código. Vem **depois** do Plano A (`docs/plano-ordens-servico.md`) e depende dele.
+Situação: **esboço; decisões 3.1 a 3.9 tomadas pelo Willian em 18/12/2026 (seção 8).** Sem IA por enquanto. **Não haverá contas para funcionários:** o chamado é aberto numa **rota pública, sem login**. Não há código. Vem **depois** do Plano A (`docs/plano-ordens-servico.md`) e depende dele.
 
 ## 1. Fluxo
 
@@ -24,7 +24,7 @@ Funcionário abre a página pública → preenche o formulário → recebe o nº
 | (oculto) | campo isca anti-robô (honeypot) |
 
 - **Sem anexos** e sem conta.
-- A lista de setores vem de uma **rota pública que devolve só nome** (sem ids internos além do necessário, sem contagens). Mostrar os nomes dos departamentos a quem está na rede interna é aceitável; confirmar (decisão 3.4).
+- A lista de setores vem de uma **rota pública que devolve só nome** (sem ids internos além do necessário, sem contagens). Mostrar os nomes dos departamentos a quem está na rede interna é aceitável; confirmar (decisão 3.4, decidida).
 - Depois de enviar: página com o **protocolo**, a instrução de guardá-lo e um aviso de que a TI retornará pelo ramal informado.
 
 ## 3. Protocolo e consulta pública
@@ -51,8 +51,8 @@ Funcionário abre a página pública → preenche o formulário → recebe o nº
 | Texto malicioso (HTML/script) | O front React escapa por padrão; o back guarda só texto, **tira controles e limita tamanho**. Nunca usar `dangerouslySetInnerHTML`; e-mail (se houver) escapa o texto |
 | Adivinhar protocolo | Aleatório (seção 3), limite de consulta, resposta igual para inexistente e inválido |
 | Vazamento de dados internos | Rotas públicas devolvem o mínimo; nada de ids sequenciais nem dados de ativos; lista de setores só com nomes |
-| Auditoria | `audit_log` exige `userId` (a abertura pública não tem usuário), então a abertura é registrada **no evento `CRIADO` do próprio chamado**, com **IP**, data/hora e protocolo; e as ações do técnico (triagem, vínculo, agendamento) seguem pela auditoria normal. Alternativa: tornar `userId` opcional na auditoria (migration maior): decisão 3.5 |
-| IP do cliente | Hoje o front fala com a API **direto do navegador** só no login; as outras chamadas passam pelo servidor do Next, com sempre o mesmo IP. **Para o limite por IP funcionar**, o formulário deve ser enviado **direto do navegador à API** (como o login, CORS já configurado) ou o front deve repassar o IP real (`X-Forwarded-For`) por um segredo compartilhado, com `TRUST_PROXY` do back. A escolha muda o desenho (decisão 3.6) |
+| Auditoria | `audit_log` exige `userId` (a abertura pública não tem usuário), então a abertura é registrada **no evento `CRIADO` do próprio chamado**, com **IP**, data/hora e protocolo; e as ações do técnico (triagem, vínculo, agendamento) seguem pela auditoria normal. Alternativa: tornar `userId` opcional na auditoria (migration maior): decisão 3.5, decidida |
+| IP do cliente | Hoje o front fala com a API **direto do navegador** só no login; as outras chamadas passam pelo servidor do Next, com sempre o mesmo IP. **Para o limite por IP funcionar**, o formulário deve ser enviado **direto do navegador à API** (como o login, CORS já configurado) ou o front deve repassar o IP real (`X-Forwarded-For`) por um segredo compartilhado, com `TRUST_PROXY` do back. A escolha muda o desenho (decisão 3.6, decidida: direto à API) |
 | Spam interno | Alguém da rede pode abrir muitos chamados falsos; o limite, o registro de IP e o cancelamento pela TI cobrem o básico |
 | Limitações (HTTP) | Nada de dado sensível trafega (sem senha). O texto vai sem cifra, como todo o sistema hoje |
 
@@ -67,19 +67,21 @@ Funcionário abre a página pública → preenche o formulário → recebe o nº
 
 Antes do Plano B: o modelo e a API (etapa 1), a fila (2), a linha do tempo (3), o chamado com agendamento (7) e o sino com alertas (8). Mudanças pequenas no Plano A para receber o B: status `NOVO`, campos `protocol` e `departmentOther`, e a regra de que o protocolo é aleatório.
 
-## 8. Decisões em aberto
+## 8. Decisões (aprovadas pelo Willian em 18/12/2026)
 
-| # | Decisão | Recomendação |
+Todas aprovadas como recomendadas; 3.5 (abertura registrada no evento `CRIADO`, com IP) e 3.6 (formulário enviado direto do navegador à API) confirmadas.
+
+| # | Decisão | Resolvido |
 |---|---|---|
-| 3.1 | **Quem pode abrir** | Qualquer um que alcance a página na rede interna. Confirmar se a página fica acessível só na rede interna (sim, hoje o sistema só é alcançável nela) |
-| 3.2 | **Protocolo** | Aleatório de 8 caracteres, não sequencial (seção 3) |
-| 3.3 | **Limites** | 3 aberturas por 10 min por IP, 5 consultas por minuto por IP, tempo mínimo de 3 s, descrição até ~1.000 caracteres |
-| 3.4 | **Lista de setores pública** | Só os nomes, sem ids internos nem contagens; confirmar que não há setor que não deva aparecer |
-| 3.5 | **Auditoria da abertura** | Evento `CRIADO` com IP no próprio chamado; não mexer na `audit_log` agora |
-| 3.6 | **IP real para o limite** | Enviar do navegador direto à API (como o login) é mais simples e já tem CORS; a alternativa é o front repassar o IP |
-| 3.7 | **Aviso ao funcionário** | Só pela página de protocolo (sem e-mail, porque não há conta e o e-mail não é pedido). Se quiserem e-mail, vira campo opcional e depende do SMTP |
-| 3.8 | **Prioridade/urgência e horário** | Sem prioridade escolhida pelo funcionário; a TI define na triagem. Mensagem fixa fora do expediente |
-| 3.9 | **Duplicados** | A TI trata na triagem; sem trava automática |
+| 3.1 | **Quem pode abrir** | ✅ Decidido: Qualquer um que alcance a página na rede interna. Confirmar se a página fica acessível só na rede interna (sim, hoje o sistema só é alcançável nela) |
+| 3.2 | **Protocolo** | ✅ Decidido: Aleatório de 8 caracteres, não sequencial (seção 3) |
+| 3.3 | **Limites** | ✅ Decidido: 3 aberturas por 10 min por IP, 5 consultas por minuto por IP, tempo mínimo de 3 s, descrição até ~1.000 caracteres |
+| 3.4 | **Lista de setores pública** | ✅ Decidido: Só os nomes, sem ids internos nem contagens; confirmar que não há setor que não deva aparecer |
+| 3.5 | **Auditoria da abertura** | ✅ Decidido: Evento `CRIADO` com IP no próprio chamado; não mexer na `audit_log` agora |
+| 3.6 | **IP real para o limite** | ✅ Decidido: Enviar do navegador direto à API (como o login) é mais simples e já tem CORS; a alternativa é o front repassar o IP |
+| 3.7 | **Aviso ao funcionário** | ✅ Decidido: Só pela página de protocolo (sem e-mail, porque não há conta e o e-mail não é pedido). Se quiserem e-mail, vira campo opcional e depende do SMTP |
+| 3.8 | **Prioridade/urgência e horário** | ✅ Decidido: Sem prioridade escolhida pelo funcionário; a TI define na triagem. Mensagem fixa fora do expediente |
+| 3.9 | **Duplicados** | ✅ Decidido: A TI trata na triagem; sem trava automática |
 
 ## 9. Evoluções futuras (só registrado)
 
@@ -90,3 +92,4 @@ Antes do Plano B: o modelo e a API (etapa 1), a fila (2), a linha do tempo (3), 
 
 - 2026-12-18: esboço escrito a pedido do Willian; sem IA por enquanto.
 - 2026-12-18: **ajuste:** o chamado é aberto em rota **pública, sem login** (não haverá contas de funcionários); protocolo **aleatório** com consulta pública só de leitura; entra na fila com `origin = SISTEMA` e status `NOVO`; "meus chamados" com login removido; segurança da rota pública detalhada; login com Active Directory registrado como evolução futura.
+- 2026-12-18: decisões 3.1 a 3.9 aprovadas como recomendadas (abertura no evento `CRIADO` com IP; formulário direto à API).
