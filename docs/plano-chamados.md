@@ -1,71 +1,92 @@
-# Plano B: chamados abertos pelo usuário no sistema (esboço)
+# Plano B: chamado aberto pelo funcionário, em página pública (esboço)
 
-Situação: **esboço (18/12/2026), decisão do Willian: chamado sem IA por enquanto.** Só registra a ideia e as decisões em aberto; não há desenho detalhado, etapas nem código. Vem **depois** do Plano A (`docs/plano-ordens-servico.md`) e depende dele.
+Situação: **esboço com as decisões do Willian de 18/12/2026.** Sem IA por enquanto. **Não haverá contas para funcionários:** o chamado é aberto numa **rota pública, sem login**. Não há código. Vem **depois** do Plano A (`docs/plano-ordens-servico.md`) e depende dele.
 
-## 1. Ideia
-
-Hoje o usuário só liga. No Plano B ele **abre um chamado pelo próprio sistema** e o chamado **cai direto na fila da TI**, a mesma do Plano A, com `origin = SISTEMA`. O técnico atende como qualquer chamado: agenda a visita, atende e, se o computador vem ao suporte, o atendimento vira OS de bancada.
+## 1. Fluxo
 
 ```
-Usuário abre chamado no sistema → fila da TI (origin = SISTEMA)
-   └─ técnico atende; agenda visita (AGENDADA) e, se a máquina vem ao suporte, vira OS de bancada
+Funcionário abre a página pública → preenche o formulário → recebe o nº de PROTOCOLO
+   ├─ consulta depois em outra página pública, só com o protocolo (só leitura)
+   └─ chamado entra na fila da TI: origin = SISTEMA, status = NOVO
+        └─ técnico faz a TRIAGEM: confere os dados, vincula o setor ao cadastro,
+           agenda a visita (AGENDADA) ou atende; se a máquina vem ao suporte, vira OS de bancada
 ```
 
-**IA fica como evolução futura** (seção 5): nada neste plano depende dela.
+## 2. Formulário público
 
-## 2. O que muda no Plano A: nada de modelo de dados novo
+| Campo | Regra |
+|---|---|
+| Nome | obrigatório, texto curto |
+| Ramal/telefone | obrigatório (a TI precisa retornar) |
+| Setor | `select` com os **departamentos cadastrados** + opção **"Outro"**, que abre um texto livre |
+| Patrimônio | opcional; é só texto digitado: **o sistema não consulta nem mostra dados da máquina** a quem é público |
+| Descrição do problema | obrigatória, com limite de tamanho |
+| (oculto) | campo isca anti-robô (honeypot) |
 
-O chamado do usuário usa a mesma tabela `ServiceTicket`, a mesma fila e a mesma agenda do Plano A:
+- **Sem anexos** e sem conta.
+- A lista de setores vem de uma **rota pública que devolve só nome** (sem ids internos além do necessário, sem contagens). Mostrar os nomes dos departamentos a quem está na rede interna é aceitável; confirmar (decisão 3.4).
+- Depois de enviar: página com o **protocolo**, a instrução de guardá-lo e um aviso de que a TI retornará pelo ramal informado.
 
-- `origin = SISTEMA` (o enum já existe no Plano A) e `kind = CHAMADO`, com `status = ABERTA` e, quando a TI marcar a visita, `AGENDADA`;
-- o texto do usuário vai em `problem`, o departamento e o contato em `departmentId`, `requesterName` e `requesterPhone`; o patrimônio, se ele souber, em `assetId`;
-- "virar OS": é **o mesmo registro**, que muda de `kind` (`CHAMADO` → `BANCADA`) quando a máquina chega ao suporte, ganhando a entrada. O histórico por computador continua o mesmo;
-- o técnico responde ao usuário e anota na linha do tempo (`ServiceTicketEvent`), como em qualquer atendimento.
+## 3. Protocolo e consulta pública
 
-O que o Plano B **acrescenta** (ainda não desenhado) é só o **acesso de quem abre o chamado**: login, papel e a tela "meus chamados".
+- **O protocolo NÃO deve ser sequencial.** Um número em sequência (CH-0123) deixaria qualquer pessoa consultar o chamado dos outros só trocando o número. **Recomendação:** protocolo aleatório, **8 caracteres de um alfabeto sem ambiguidade** (sem 0/O, 1/I/L), mostrado em grupos (ex.: `7K3M-9QX2`, ~40 bits), gerado no servidor com fonte criptográfica e **único** no banco. O número sequencial do Plano A continua existindo **só para a TI** e nunca aparece na página pública.
+- **Consulta (`GET`, só leitura):** a pessoa digita o protocolo e vê **apenas**: o status em linguagem simples ("Recebido", "Em atendimento", "Visita agendada", "Concluído", "Cancelado"), a **data/hora agendada** (se houver) e a data de abertura. **Nada de nome do técnico, notas internas, dados da máquina, nem a linha do tempo.**
+- **Sem listagem** pública de nenhum tipo, e protocolo inexistente e inválido respondem igual (mesma mensagem e mesmo tempo), para não dar para "testar" protocolos.
+- **Limite na consulta** por IP (e um teto global), para impedir tentativa de adivinhação. Com 40 bits e 5 consultas por minuto por IP, adivinhar um protocolo é inviável na prática.
+- O protocolo é o único segredo: quem o tem, vê o status. Por isso a página não mostra mais nada.
 
-## 3. Decisões em aberto
+## 4. Fila: status NOVO e triagem
 
-### 3.1 Quem abre chamado
+- O chamado público entra com `origin = SISTEMA`, `kind = CHAMADO`, **`status = NOVO`** (status que só existe para esse caso: "chegou e ninguém olhou"). O Plano A passa a ter `NOVO` (seção 3.4 dele).
+- Campos usados da tabela `ServiceTicket` do Plano A: `requesterName`, `requesterPhone`, `problem`, `assetLabel` (o patrimônio digitado, **texto não verificado**), e dois campos novos **aditivos**: `departmentOther` (texto do "Outro") e `protocol` (único, aleatório). Se o funcionário escolheu um setor cadastrado, vai direto em `departmentId`.
+- **Triagem pelo técnico** (tela da fila filtrada em `NOVO`): conferir o relato, **ligar o setor livre a um departamento cadastrado** (ou cadastrar um novo, pelo atalho de departamentos), **ligar o patrimônio ao computador** (`assetId`, com a busca do Plano A) ou corrigi-lo, definir responsável e agendar. Ao tirar do `NOVO`, o status vira `ABERTA` ou `AGENDADA`.
+- **Aviso na tela** da TI: chamados `NOVO` entram no sino do Plano A (etapa 8) para todos os técnicos.
+- A conversão em OS de bancada continua sendo o mesmo registro mudando de `kind` (Plano A).
 
-- Todos os servidores/funcionários, ou só alguns departamentos?
-- O usuário pode abrir chamado **por outra pessoa** (secretária pelo chefe)?
-- Com ou sem patrimônio? O usuário sabe o patrimônio da máquina? (Pode aparecer na etiqueta, ou ser descoberto pelo hostname/IP da máquina em que ele está.)
-- Como ele acompanha: só vê status e respostas dos próprios chamados, ou recebe aviso (e-mail)?
+## 5. Segurança (rota pública)
 
-### 3.2 Login dos usuários comuns (hoje não existe)
+| Risco | Medida |
+|---|---|
+| Enchente de chamados/robôs | **Rate limit por IP** na abertura (ex.: 3 por 10 min) e um teto global (ex.: 60 por hora); **honeypot**; tempo mínimo de preenchimento (ex.: 3 s); limite do corpo da requisição (poucos KB); tamanho máximo em cada campo; corpo `.strict()` com campo desconhecido recusado; **sem anexos** |
+| Texto malicioso (HTML/script) | O front React escapa por padrão; o back guarda só texto, **tira controles e limita tamanho**. Nunca usar `dangerouslySetInnerHTML`; e-mail (se houver) escapa o texto |
+| Adivinhar protocolo | Aleatório (seção 3), limite de consulta, resposta igual para inexistente e inválido |
+| Vazamento de dados internos | Rotas públicas devolvem o mínimo; nada de ids sequenciais nem dados de ativos; lista de setores só com nomes |
+| Auditoria | `audit_log` exige `userId` (a abertura pública não tem usuário), então a abertura é registrada **no evento `CRIADO` do próprio chamado**, com **IP**, data/hora e protocolo; e as ações do técnico (triagem, vínculo, agendamento) seguem pela auditoria normal. Alternativa: tornar `userId` opcional na auditoria (migration maior): decisão 3.5 |
+| IP do cliente | Hoje o front fala com a API **direto do navegador** só no login; as outras chamadas passam pelo servidor do Next, com sempre o mesmo IP. **Para o limite por IP funcionar**, o formulário deve ser enviado **direto do navegador à API** (como o login, CORS já configurado) ou o front deve repassar o IP real (`X-Forwarded-For`) por um segredo compartilhado, com `TRUST_PROXY` do back. A escolha muda o desenho (decisão 3.6) |
+| Spam interno | Alguém da rede pode abrir muitos chamados falsos; o limite, o registro de IP e o cancelamento pela TI cobrem o básico |
+| Limitações (HTTP) | Nada de dado sensível trafega (sem senha). O texto vai sem cifra, como todo o sistema hoje |
 
-O NetManager hoje só tem usuários da **equipe de TI**, criados por convite (SUPERADM, ADMIN, USER, CAM_OPERATOR, PRINTER_OPERATOR), e todos eles enxergam ativos. Um usuário comum precisa de:
+**Fora do escopo:** CAPTCHA externo (envia dados a terceiros; só se o honeypot e o limite não bastarem).
 
-- **Um papel novo sem acesso a ativos, redes e auditoria**, que só veja **os próprios chamados** (isolamento rigoroso, como foi feito para o PRINTER_OPERATOR, com a matriz de `docs/permissoes.md`);
-- **Uma forma de entrar:** contas por convite em massa, integração com o diretório da organização (AD/LDAP), ou abrir chamado **sem conta**, identificando-se por matrícula/e-mail institucional e um código;
-- O sistema roda em **HTTP** na rede interna: a senha dessas contas passaria sem cifra. É o mesmo risco do login da TI, multiplicado pelo número de usuários; reavaliar HTTPS antes de abrir o login ao público interno;
-- Quem cria, redefine a senha e desativa essas contas, e o volume esperado (quantas pessoas);
-- Anti-abuso: limite de chamados por usuário e por hora, e proteção do formulário.
+## 6. Permissões e menu
 
-### 3.3 Fila e prioridade
+- Rotas públicas: abrir, consultar e listar nomes dos setores. Entram na lista de rotas públicas do `proxy.ts` e **não** têm role; o back as marca explicitamente como públicas (como `GET /api/ping`).
+- Nenhuma permissão nova na matriz: a **triagem** usa o recurso `services` do Plano A (SUPERADM, ADMIN, USER e CAM_OPERATOR). `docs/permissoes.md` ganha a nota de que a abertura e a consulta por protocolo são públicas.
 
-- Chamado novo do sistema entra como `ABERTA` e **notifica os técnicos** (o sino do Plano A, etapa 8);
-- Prioridade/urgência e horário de atendimento (o que dizer ao usuário fora do expediente);
-- Chamados duplicados do mesmo problema (vários usuários do mesmo setor) e como agrupar.
+## 7. Dependências do Plano A
 
-### 3.4 Telefone continua
+Antes do Plano B: o modelo e a API (etapa 1), a fila (2), a linha do tempo (3), o chamado com agendamento (7) e o sino com alertas (8). Mudanças pequenas no Plano A para receber o B: status `NOVO`, campos `protocol` e `departmentOther`, e a regra de que o protocolo é aleatório.
 
-Os chamados por telefone **continuam** e são registrados pelo técnico no Plano A. O Plano B é um canal a mais.
+## 8. Decisões em aberto
 
-## 4. Dependências do Plano A
+| # | Decisão | Recomendação |
+|---|---|---|
+| 3.1 | **Quem pode abrir** | Qualquer um que alcance a página na rede interna. Confirmar se a página fica acessível só na rede interna (sim, hoje o sistema só é alcançável nela) |
+| 3.2 | **Protocolo** | Aleatório de 8 caracteres, não sequencial (seção 3) |
+| 3.3 | **Limites** | 3 aberturas por 10 min por IP, 5 consultas por minuto por IP, tempo mínimo de 3 s, descrição até ~1.000 caracteres |
+| 3.4 | **Lista de setores pública** | Só os nomes, sem ids internos nem contagens; confirmar que não há setor que não deva aparecer |
+| 3.5 | **Auditoria da abertura** | Evento `CRIADO` com IP no próprio chamado; não mexer na `audit_log` agora |
+| 3.6 | **IP real para o limite** | Enviar do navegador direto à API (como o login) é mais simples e já tem CORS; a alternativa é o front repassar o IP |
+| 3.7 | **Aviso ao funcionário** | Só pela página de protocolo (sem e-mail, porque não há conta e o e-mail não é pedido). Se quiserem e-mail, vira campo opcional e depende do SMTP |
+| 3.8 | **Prioridade/urgência e horário** | Sem prioridade escolhida pelo funcionário; a TI define na triagem. Mensagem fixa fora do expediente |
+| 3.9 | **Duplicados** | A TI trata na triagem; sem trava automática |
 
-Antes do Plano B: o modelo e a API (etapa 1), a fila (2), a linha do tempo (3), o chamado com agendamento (7) e a agenda com alertas (8). O campo `origin` já nasce com o valor `SISTEMA`, então o B não exige mudança de tabela.
+## 9. Evoluções futuras (só registrado)
 
-## 5. Evolução futura: IA que tenta resolver antes (não faz parte deste plano)
-
-Ideia guardada para depois: uma IA conversa com o usuário e tenta resolver **antes** de o chamado chegar à TI; se não resolver, o chamado entra na mesma fila com o resumo. O Plano A já reserva o tipo de evento `IA_MENSAGEM`. Quando for retomada, as decisões em aberto são: qual IA (nuvem ou servidor próprio), custo e teto, **privacidade** (o que a IA recebe, LGPD, retenção da conversa), base de conhecimento e o que fazer quando a IA não sabe ou está fora do ar. **Nada disso é desenhado agora.**
-
-## 6. Próximos passos (quando o Plano A estiver pronto)
-
-1. Decidir 3.1 a 3.3 (o login dos usuários comuns é o item mais pesado).
-2. Escrever o plano detalhado em etapas, com permissões novas em `docs/permissoes.md`.
+- **Login integrado ao Active Directory.** Hoje **não existe** AD, mas **pode existir no futuro**. Se vier, o funcionário entraria com a conta da organização, os chamados passariam a ter dono (`requesterUserId`), apareceria "meus chamados" e o formulário preencheria nome, setor e ramal sozinho. O desenho atual **não impede** isso: o chamado público continua válido, e a ligação com a conta seria um campo opcional a acrescentar. Nada disso é desenhado agora.
+- **IA que tenta resolver antes** de o chamado chegar à TI (conversa, base de conhecimento, privacidade, custo). O Plano A reserva o evento `IA_MENSAGEM`. Nada desenhado.
 
 ## Histórico
 
-- 2026-12-18: esboço escrito a pedido do Willian; atualizado no mesmo dia: sem IA por enquanto, o chamado do usuário cai direto na fila do Plano A (`origin = SISTEMA`), sem modelo de dados novo; IA fica como evolução futura.
+- 2026-12-18: esboço escrito a pedido do Willian; sem IA por enquanto.
+- 2026-12-18: **ajuste:** o chamado é aberto em rota **pública, sem login** (não haverá contas de funcionários); protocolo **aleatório** com consulta pública só de leitura; entra na fila com `origin = SISTEMA` e status `NOVO`; "meus chamados" com login removido; segurança da rota pública detalhada; login com Active Directory registrado como evolução futura.

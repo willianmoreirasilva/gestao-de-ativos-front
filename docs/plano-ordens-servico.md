@@ -1,7 +1,7 @@
 # Plano A: atendimentos de TI (chamados por telefone, ordens de serviço e empréstimos)
 
 Situação: **análise com as decisões da seção 9 tomadas pelo Willian em 18/12/2026. Nenhum código foi escrito.** Falta o ok final para começar a etapa 1.
-Plano B (chamados abertos pelo usuário, com IA): `docs/plano-chamados.md`, depois deste.
+Plano B (chamado aberto pelo funcionário em página pública, sem login e sem IA): `docs/plano-chamados.md`, depois deste.
 
 Este plano segue o formato dos outros (`plano-coleta-computadores.md`): base existente, modelo de dados, permissões, etapas pequenas (um commit por etapa, parar para "ok") e decisões abertas.
 
@@ -60,6 +60,8 @@ Uma tabela central, **`ServiceTicket`** ("atendimento"), serve os três tipos, a
 | `kind` | enum `CHAMADO`, `BANCADA`, `EMPRESTIMO` | `CHAMADO` = atendimento/visita; `BANCADA` = a OS com a máquina no suporte |
 | `origin` | enum `TELEFONE`, `BALCAO`, `SISTEMA` | Plano B usa `SISTEMA`. O enum pode ganhar valores depois |
 | `status` | enum (ver 3.4) | |
+| `protocol` | texto, único, opcional | **Só nos chamados públicos (Plano B):** código aleatório de 8 caracteres, **não sequencial**, que é a chave da consulta pública. O `number` sequencial nunca aparece fora da TI |
+| `departmentOther` | texto, opcional | Setor digitado como "Outro" no formulário público, até a triagem ligá-lo a um `departmentId` |
 | `requesterName` | texto | Quem ligou/trouxe (texto livre: o solicitante **não** é usuário do sistema) |
 | `requesterPhone` | texto, opcional | Ramal/telefone para retorno |
 | `departmentId` | → `Department`, opcional | Departamento de quem pediu |
@@ -95,6 +97,7 @@ Um só enum, com os cinco que o Willian pediu e três a mais, e **transições p
 
 | Status | Significado | Valem para |
 |---|---|---|
+| `NOVO` | Chegou pela página pública (Plano B) e ainda não passou pela triagem do técnico | `CHAMADO` com `origin = SISTEMA` |
 | `ABERTA` | Registrado, ainda sem agenda ou sem início | todos |
 | `AGENDADA` | Tem dia/hora marcados (visita ou reserva) | `CHAMADO`, `EMPRESTIMO` |
 | `EM_ANDAMENTO` | Técnico atendendo (visita feita ou OS em análise) | `CHAMADO`, `BANCADA` |
@@ -257,7 +260,7 @@ As decisões 9.1 e 9.2 foram aprovadas como recomendadas; a 9.3 foi corrigida po
 | 9.1 | **Como o alerta chega e para quem** | ✅ Decidido: Tela primeiro (sino, banner, som); e-mail na etapa 10 só se o técnico não fica com o sistema aberto; sem WhatsApp. Destinatário: o responsável; sem responsável, todos os técnicos. Antecedência padrão de 60 min, ajustável por atendimento. Lembrar: o aviso do navegador com a aba fechada não existe em HTTP |
 | 9.2 | **Equipamento de empréstimo é ativo cadastrado?** | ✅ Decidido: **Não.** Catálogo próprio (`LoanEquipment`), com vínculo opcional ao ativo quando for um notebook já cadastrado. Evita poluir ativos, IPs e relatórios por tipo |
 | 9.3 | **Quem são os técnicos** (papéis com acesso) | ✅ Decidido: SUPERADM, ADMIN, USER e CAM_OPERATOR. PRINTER_OPERATOR não é técnico e não tem acesso |
-| 9.4 | **Status** | ✅ Decidido: Os cinco pedidos mais `AGENDADA`, `EM_EMPRESTIMO` e `CANCELADA` (seção 3.4) |
+| 9.4 | **Status** | ✅ Decidido: Os cinco pedidos mais `NOVO` (chamado público ainda sem triagem), `AGENDADA`, `EM_EMPRESTIMO` e `CANCELADA` (seção 3.4) |
 | 9.5 | **Numeração** | ✅ Decidido: Um número único com prefixo por tipo (`CH-`, `OS-`, `EM-`) |
 | 9.6 | **Excluir** | ✅ Decidido: Não excluir: cancelar. Exclusão definitiva só SUPERADM |
 | 9.7 | **Dados do solicitante e retenção** | ✅ Decidido: Guardar nome e telefone (são necessários para retornar a ligação); definir por quanto tempo manter, ex.: 2 anos, depois anonimizar o nome e o telefone mantendo os números para o relatório |
@@ -278,9 +281,10 @@ As decisões 9.1 e 9.2 foram aprovadas como recomendadas; a 9.3 foi corrigida po
 - **Conferido:** o CAM_OPERATOR já vê, cria e edita ativos comuns (`assets` usa `NOT_PRINTER_OPERATOR` em `permissions.ts`), então abre OS por patrimônio como os demais técnicos. A permissão de `services` pode reutilizar a mesma lista de papéis.
 - Nenhuma tela ou rota foi desenhada em protótipo; as telas da seção 6 são descrição.
 - Tamanho esperado de uso (atendimentos por dia, nº de técnicos) não é conhecido; o polling de 60 s e as consultas por `assetId` e `scheduledAt` com índice são suficientes para uso pequeno.
-- A existência de papel de "solicitante" (usuário comum) é assunto do Plano B, não deste.
+- Não haverá contas de funcionários: o chamado público (Plano B) não usa papel nem login.
 
 ## Histórico
 
 - 2026-12-18: análise escrita (este documento) a partir do código atual e do pedido do Willian: chamado por telefone com agendamento, OS de bancada por patrimônio, empréstimo e relatórios, com fila e agenda únicas e o campo "origem". Nada alterado.
 - 2026-12-18: decisões da seção 9 tomadas pelo Willian (técnicos incluem o CAM_OPERATOR). Incluídos o setor de conserto (fotos, armazenamento local atrás de interface, lista de peças; seção 4A, etapas 4 e 5) e o registro de ocorrências de gravações de câmeras como fora do escopo. Etapas renumeradas (12 no total); SMTP de produção a conferir antes da etapa 10.
+- 2026-12-18: ajuste para o Plano B (chamado público sem login): status `NOVO`, campos `protocol` (aleatório, não sequencial) e `departmentOther`.
