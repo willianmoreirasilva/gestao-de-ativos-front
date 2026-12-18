@@ -53,7 +53,7 @@ de leitura para conferir estão na seção 6.
 | O quê | Efeito ao ir para HTTP | Estado |
 |---|---|---|
 | **Caddyfile** | O bloco hoje é HTTPS (endereço com TLS, talvez `tls internal`). Para servir HTTP puro, o endereço precisa ser `http://...` (isso desliga o HTTPS automático e o redirecionamento 80→443 do Caddy). O `reverse_proxy` de `/api` para o back e do resto para o Next continua igual. | [NÃO CONFERIDO] |
-| **HSTS (`Strict-Transport-Security: max-age=31536000`)** | **[CONFERIDO no Caddyfile, 18/12/2026]** O servidor manda HSTS de 1 ano. Navegador que já abriu o site por HTTPS recusa HTTP até o prazo acabar, e um 443 que redireciona para HTTP viraria laço (`ERR_TOO_MANY_REDIRECTS`). **Ressalva:** a RFC 6797 (8.1.1) manda o navegador **não registrar HSTS quando o host é um endereço IP**; como o site é aberto por `192.168.1.192`, é provável que o HSTS nunca tenha valido nos navegadores da organização. [NÃO VERIFICADO: conferir em `chrome://net-internals/#hsts`, campo "Query HSTS/PKP domain", com `192.168.1.192`; "Not found" confirma.] Mesmo assim a etapa 0 continua, porque é barata e cobre quem abriu o site por um nome (DNS ou `hosts`) que aponte para o IP. | Etapa 0 |
+| **HSTS (`Strict-Transport-Security: max-age=31536000`)** | **[CONFERIDO no Caddyfile, 18/12/2026]** O servidor manda HSTS de 1 ano. Navegador que já abriu o site por HTTPS recusa HTTP até o prazo acabar, e um 443 que redireciona para HTTP viraria laço (`ERR_TOO_MANY_REDIRECTS`). **Ressalva:** a RFC 6797 (8.1.1) manda o navegador **não registrar HSTS quando o host é um endereço IP**; como o site é aberto por `192.168.1.192`, é provável que o HSTS nunca tenha valido nos navegadores da organização. **[CONFIRMADO pelo Willian, 18/12/2026: no Chrome, `chrome://net-internals/#hsts`, consulta de `192.168.1.192` deu "Not found"; isto confirma a leitura da RFC 6797.]** A etapa 0 **fica mantida como precaução**: é barata e cobre quem abriu o site por um nome (DNS ou `hosts`) que aponte para o IP, ou outro navegador. | Etapa 0 |
 | **Redirecionamento 80→443 em cache (308)** | O Caddy redireciona 80→443 com **308 (permanente)** e o navegador guarda isso **mesmo sem HSTS e mesmo com IP**: quem abriu `http://192.168.1.192/` antes é mandado direto para `https://` sem consultar o servidor. Com um 443 que redireciona para HTTP, o navegador alterna entre os dois e dá `ERR_TOO_MANY_REDIRECTS`. Só limpar o cache do navegador resolve. É o risco real do passo E. | [NÃO VERIFICADO em navegador] |
 | Favoritos e atalhos `https://` | Se o 443 parar de responder, quem tem o endereço antigo vê "não foi possível conectar". | Tratado na seção 4 |
 | Firewall | A porta 80 precisa estar liberada para a rede interna (hoje só a 443 pode estar). | [NÃO CONFERIDO] |
@@ -84,7 +84,7 @@ antes do proxy, nunca depois. E a janela é curta, em horário calmo, com a sess
 
 0. **Etapa 0, dias antes da troca: tirar o HSTS** (`max-age=0`, seção 8, etapa 0) e **manter HTTPS por ~7 dias** para os navegadores receberem a ordem de esquecer o HSTS.
    Só depois disso começa a troca. Sem esperar, o 443 redirecionando para HTTP pode virar laço.
-   Cronograma: etapa 0 na segunda 21/12/2026 depois das 18h; troca a partir da segunda 28/12/2026 depois das 18h; desligar o 443 em 27/01/2027 (troca + 30 dias; recalcular se a data mudar).
+   Cronograma (etapa 0 aprovada pelo Willian): etapa 0 na segunda 21/12/2026 depois das 18h; troca a partir da segunda 28/12/2026 depois das 18h; desligar o 443 em 27/01/2027 (troca + 30 dias; recalcular se a data mudar).
 1. **Front, código (PR próprio, deploy normal):** `copyToClipboard` nos 9 pontos. Funciona em HTTPS e HTTP; pode ir antes da troca e ser
    verificado em produção ainda com HTTPS. Sem risco para o login.
 2. **Back `.env`:** `CORS_ORIGINS=http://<endereço>,https://<endereço>,...`, `FRONTEND_URL=http://<endereço>`, `BETTER_AUTH_URL=http://<endereço>`.
@@ -145,7 +145,7 @@ sudo ufw status 2>/dev/null || sudo iptables -L -n | head -20
 
 1. **Endereço:** o IP direto, **`http://192.168.1.192`** (porta 80). É a origem que entra em `CORS_ORIGINS`, `BETTER_AUTH_URL`,
    `FRONTEND_URL` e `NEXT_PUBLIC_API_URL`.
-2. **Transição do 443:** manter por **30 dias** redirecionando de HTTPS para HTTP (302). *(Revisto em 18/12 depois da leitura do servidor: ver a revisão no passo E; a opção A, página de aviso sem redirecionar, é a recomendada por causa do HSTS e do 308 em cache. A decisão entre A e B fica com o Willian.)* **Data para desligar o 443 = data da troca + 30 dias.**
+2. **Transição do 443:** manter por **30 dias** redirecionando de HTTPS para HTTP (302). *(Revisto em 18/12 depois da leitura do servidor: ver a revisão no passo E; a opção A, página de aviso sem redirecionar, é a recomendada por causa do HSTS e do 308 em cache. Decisão do Willian: **opção A**.)* **Data para desligar o 443 = data da troca + 30 dias.**
    Preencher no passo 8 da seção 8, no dia da troca. Exemplo: troca na segunda 21/12/2026 → desligar em 20/01/2027.
 3. **Copiar para a área de transferência:** sim, `copyToClipboard` com fallback, num PR do front **antes** da troca (branch `feat/copiar-sem-https`).
 4. **Janela:** depois das 18h num dia de semana. A primeira possível é segunda, 21/12/2026.
@@ -190,8 +190,7 @@ Parar aqui e conferir: (a) há `Strict-Transport-Security`? Se houver, ver a not
   `FRONTEND_URL=https://192.168.1.192`, `TRUST_PROXY=true`, `ENABLE_API_DOCS=false`.
 - Front: `NEXT_PUBLIC_API_URL=https://192.168.1.192` (mesma origem do proxy, sem porta; basta trocar o esquema).
 - Caddyfile: `Strict-Transport-Security "max-age=31536000"` (1 ano).
-- O nome do serviço do back não veio na leitura: confirmar com `systemctl list-units --type=service --no-pager | grep -i -E 'netmanager|sysip'`
-  e usar abaixo no lugar de `<serviço-do-back>`.
+- Serviços (conferido pelo Willian com `systemctl list-units`): **`netmanager-back`** e **`netmanager-front`**.
 
 ### Etapa 0. Tirar o HSTS (dias antes da troca; o site continua em HTTPS)
 
@@ -248,8 +247,8 @@ sudo sed -i \
   -e 's#^CORS_ORIGINS=.*#CORS_ORIGINS=http://192.168.1.192,https://192.168.1.192#' \
   /etc/netmanager/back.env
 sudo grep -nE '^(BETTER_AUTH_URL|FRONTEND_URL|CORS_ORIGINS)=' /etc/netmanager/back.env
-sudo systemctl restart <serviço-do-back>
-curl -sk -o /dev/null -w '%{http_code}\n' https://192.168.1.192/api/auth/ok      # confirme a rota de saúde/ok da API
+sudo systemctl restart netmanager-back
+curl -sk https://192.168.1.192/api/ping      # esperado: {"pong":true} (rota pública do back, sem login: src/routes/ping.ts)
 ```
 
 Testar o login em `https://192.168.1.192` numa janela anônima (deve entrar). Todos os usuários terão de entrar de novo uma vez.
@@ -271,7 +270,7 @@ para não fazer isso sem cuidado:
 
 Por isso, **opção A (recomendada): o 443 não redireciona; mostra uma página de aviso com o link para `http://`.** Sem laço, e o técnico limpa o cache
 seguindo as instruções da etapa 0. **Opção B (a decisão original do Willian): `redir 302`.** Só usar se um navegador que **já usou o site** abrir
-`http://192.168.1.192/` sem laço no teste F; se der laço, voltar para a opção A. Decidir antes da janela.
+`http://192.168.1.192/` sem laço no teste F; se der laço, voltar para a opção A. **Decidido pelo Willian em 18/12/2026: opção A** (página de aviso com link para `http://`, sem redirecionar). A opção B ficou descartada; o texto dela fica só como registro.
 
 Caddyfile novo (modelo; **adapte ao bloco atual**, mantendo os mesmos `reverse_proxy` e o `tls` que já existe; o bloco do site em HTTP **não** leva HSTS):
 
@@ -319,7 +318,7 @@ No navegador: login, painel, foto de perfil, copiar AnyDesk/MAC, "Importar colet
 ```bash
 D=<AAAAMMDD da troca>
 sudo cp -a /etc/caddy/Caddyfile.bak-troca-$D /etc/caddy/Caddyfile && sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
-sudo cp -a /etc/netmanager/back.env.bak-$D /etc/netmanager/back.env && sudo systemctl restart <serviço-do-back>
+sudo cp -a /etc/netmanager/back.env.bak-$D /etc/netmanager/back.env && sudo systemctl restart netmanager-back
 sudo cp -a /etc/netmanager/front.env.bak-$D /etc/netmanager/front.env && sudo netmanager-deploy
 ```
 
@@ -335,4 +334,5 @@ reiniciar o back, `caddy validate` e `systemctl reload caddy`. Depois de mais un
 
 - 2026-12-18: decisão do Willian de trocar HTTPS por HTTP; análise escrita (este documento). Nada alterado.
 - 2026-12-18: respostas do Willian (seção 7): IP direto `http://192.168.1.192`, 443 redirecionando por 30 dias, `copyToClipboard` antes da troca, janela depois das 18h em dia de semana. Passo a passo com comandos na seção 8.
-- 2026-12-18: leitura do servidor (env em `/etc/netmanager/*.env`; deploy faz `pnpm build` do front com o `front.env`) e achado do HSTS de 1 ano no Caddyfile. Acrescentada a etapa 0 (HSTS `max-age=0`, ~7 dias em HTTPS, limpeza manual no navegador), revista a transição do 443 (aviso em vez de redirecionar, por causa do HSTS e do 308 em cache) e ajustados os comandos C a H aos caminhos reais. Observação: a RFC 6797 não aplica HSTS a endereço IP; a conferir em `chrome://net-internals/#hsts`.
+- 2026-12-18: leitura do servidor (env em `/etc/netmanager/*.env`; deploy faz `pnpm build` do front com o `front.env`) e achado do HSTS de 1 ano no Caddyfile. Acrescentada a etapa 0 (HSTS `max-age=0`, ~7 dias em HTTPS, limpeza manual no navegador), revista a transição do 443 (aviso em vez de redirecionar, por causa do HSTS e do 308 em cache) e ajustados os comandos C a H aos caminhos reais. Observação: a RFC 6797 não aplica HSTS a endereço IP; confirmado pelo Willian no Chrome ("Not found" para `192.168.1.192`), etapa 0 mantida como precaução.
+- 2026-12-18: decisões do Willian: opção A para o 443 (aviso sem redirecionar); etapa 0 na segunda 21/12/2026 depois das 18h; serviços `netmanager-back` e `netmanager-front`; rota pública de teste `GET /api/ping` (`{"pong":true}`); HSTS conferido no Chrome ("Not found" para o IP).
