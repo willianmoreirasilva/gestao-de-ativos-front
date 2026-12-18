@@ -1,6 +1,6 @@
 # Plano: inventário automático e monitoramento
 
-Situação: **planejado, nenhuma fase iniciada** (dezembro de 2026).
+Situação: **Fase 1 concluída em 18/12/2026**; fases 2 a 5 planejadas (dezembro de 2026).
 
 ## Objetivo
 
@@ -108,7 +108,7 @@ Cada fase entrega valor sozinha. Ordem por retorno e esforço.
 
 | Fase | Situação | PRs | Observações |
 |---|---|---|---|
-| 1 — Script de coleta | não iniciada | | |
+| 1 — Script de coleta | **concluída em 18/12/2026** | back #14; front #12, #13 | Em vez do "código de uso único", o técnico **cola ou importa** o JSON gerado pelo script (sem envio direto ao servidor). Detalhes em `docs/plano-coleta-computadores.md` |
 | 2 — Descoberta via switches | não iniciada | | |
 | 3 — Presença e alertas | não iniciada | | |
 | 4 — Impressoras SNMP | não iniciada | | |
@@ -118,3 +118,10 @@ Cada fase entrega valor sozinha. Ordem por retorno e esforço.
 
 - 2026-12-15: plano definido; decidido SNMP para switches, impressoras e VoIP, e script de
   coleta para computadores.
+- 2026-12-18: **Fase 1 concluída** (back #14; front #12 e #13; testada em produção). A fase trocou o
+  "código de uso único" e o envio direto do script por **colar/importar** a coleta: o script gera
+  um JSON no computador e o técnico o cola (ou escolhe o arquivo) em "Importar coleta", no cadastro
+  e na edição. Motivo: os computadores não terão o certificado do Caddy e o HTTP estava em avaliação.
+  Por isso a regra "o endpoint que recebe dados do script exige o código de uso único" não se aplica
+  à Fase 1: a rota `resolve` exige login e permissão. Dados coletados: hostname, processador, disco,
+  memória, SO, IP e MAC (sem série, fabricante e modelo).
