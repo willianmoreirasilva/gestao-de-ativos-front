@@ -33,10 +33,15 @@ export async function updateComputerSpecsAction(
         osId?: string | null;
         notes?: string | null;
     },
+    // "coleta": campos aplicados por "Importar coleta" (vai para a auditoria)
+    options?: { source?: "coleta" },
 ): Promise<ActionResponse> {
     try {
         const api = await getServerApi();
-        const sanitized = sanitizePayloadForBackend(payload);
+        const sanitized = sanitizePayloadForBackend({
+            ...payload,
+            ...(options?.source ? { source: options.source } : {}),
+        });
 
         const response = await api.put(
             `/api/assets/${assetId}/specs/computer`,

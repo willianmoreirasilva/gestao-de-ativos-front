@@ -22,7 +22,10 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import {
+    buildCollectionDiff,
     buildCollectionFill,
+    type CollectionCurrent,
+    type CollectionField,
     formatCollectionText,
     parseCollectionText,
 } from "@/lib/computer-collection";
@@ -41,9 +44,18 @@ export interface ImportedCollection {
 interface ImportCollectionDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onApply: (imported: ImportedCollection) => void;
+    /** `selected` só vem na edição: os campos marcados no quadro "Atual × Coletado" */
+    onApply: (
+        imported: ImportedCollection,
+        selected?: CollectionField[],
+    ) => void;
     /** Notes atuais do formulário, só para mostrar o que será acrescentado */
     currentNotes?: string | null;
+    /**
+     * Edição de um computador já cadastrado: a conferência tira o próprio
+     * computador dos duplicados e o passo final é o quadro "Atual × Coletado".
+     */
+    edit?: { assetId: string; current: CollectionCurrent };
 }
 
 export function ImportCollectionDialog({
@@ -51,6 +63,7 @@ export function ImportCollectionDialog({
     onOpenChange,
     onApply,
     currentNotes,
+    edit,
 }: ImportCollectionDialogProps) {
     const [text, setText] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -60,9 +73,12 @@ export function ImportCollectionDialog({
         resolved: ComputerCollectionResolved;
     } | null>(null);
     const [cardIndex, setCardIndex] = useState<number | null>(null);
+    // Edição: campos que o técnico desmarcou no quadro (o resto segue "changed")
+    const [unchecked, setUnchecked] = useState<Set<CollectionField>>(new Set());
     const fileRef = useRef<HTMLInputElement>(null);
 
     const reset = () => {
+        setUnchecked(new Set());
         setText("");
         setError(null);
         setStep(null);
@@ -102,6 +118,7 @@ export function ImportCollectionDialog({
         try {
             const result = await resolveComputerCollectionAction(
                 parsed.collection,
+                edit?.assetId,
             );
             if (!result.success || !result.data) {
                 setError(result.error ?? "Não foi possível conferir a coleta.");
@@ -119,9 +136,29 @@ export function ImportCollectionDialog({
 
     const handleApply = () => {
         if (!step) return;
-        onApply({ ...step, cardIndex });
+        onApply(
+            { ...step, cardIndex },
+            diff
+                ? diff.rows
+                      .filter((r) => r.changed && !unchecked.has(r.field))
+                      .map((r) => r.field)
+                : undefined,
+        );
         handleOpenChange(false);
     };
+
+    const diff =
+        step && edit
+            ? buildCollectionDiff(
+                  step.collection,
+                  step.resolved,
+                  cardIndex,
+                  edit.current,
+              )
+            : null;
+    const selectedCount = diff
+        ? diff.rows.filter((r) => r.changed && !unchecked.has(r.field)).length
+        : 0;
 
     const preview = step
         ? buildCollectionFill(
@@ -140,8 +177,9 @@ export function ImportCollectionDialog({
                         <Wand2 size={16} /> Importar coleta
                     </DialogTitle>
                     <DialogDescription>
-                        Preenche o cadastro com os dados lidos do computador.
-                        Nada é salvo: você confere os campos e clica em Salvar.
+                        {edit
+                            ? "Compara os dados lidos do computador com o cadastro. Nada é salvo: você escolhe o que aplicar, confere o formulário e clica em Salvar."
+                            : "Preenche o cadastro com os dados lidos do computador. Nada é salvo: você confere os campos e clica em Salvar."}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -255,46 +293,126 @@ export function ImportCollectionDialog({
                     </div>
                 ) : (
                     <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1">
-                        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs rounded-lg border border-border p-3">
-                            <Row
-                                label="Hostname"
-                                value={step.resolved.hostname}
-                            />
-                            <Row
-                                label="Sistema"
-                                value={
-                                    step.resolved.operatingSystem.suggested
-                                        ?.name ??
-                                    `sem correspondência (${step.resolved.operatingSystem.collected})`
-                                }
-                                ok={!!step.resolved.operatingSystem.suggested}
-                            />
-                            <Row
-                                label="Processador"
-                                value={
-                                    step.resolved.processor.suggested?.name ??
-                                    `sem correspondência (${step.resolved.processor.collected})`
-                                }
-                                ok={!!step.resolved.processor.suggested}
-                                extra={`modelo ${step.resolved.processor.collected} vai para as notas`}
-                            />
-                            <Row
-                                label="Memória"
-                                value={
-                                    step.resolved.memory.suggested ??
-                                    `sem opção (${step.resolved.memory.collected})`
-                                }
-                                ok={!!step.resolved.memory.suggested}
-                            />
-                            <Row
-                                label="Disco"
-                                value={
-                                    step.resolved.disk.suggested?.name ??
-                                    `sem correspondência (${step.resolved.disk.collected ?? "não encontrado"})`
-                                }
-                                ok={!!step.resolved.disk.suggested}
-                            />
-                        </dl>
+                        {diff && (
+                            <div
+                                className="space-y-1.5"
+                                aria-label="Atual × Coletado"
+                            >
+                                <p className="text-xs font-semibold">
+                                    Atual × Coletado
+                                </p>
+                                {diff.rows.map((row) => {
+                                    const checked =
+                                        row.changed &&
+                                        !unchecked.has(row.field);
+                                    return (
+                                        <label
+                                            key={row.field}
+                                            className={
+                                                row.changed
+                                                    ? "flex items-start gap-2 rounded-lg border border-border p-2 text-xs cursor-pointer has-[:checked]:border-primary"
+                                                    : "flex items-start gap-2 rounded-lg border border-border/60 p-2 text-xs text-muted-foreground"
+                                            }
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                aria-label={`Aplicar ${row.label}`}
+                                                checked={checked}
+                                                disabled={!row.changed}
+                                                onChange={(e) =>
+                                                    setUnchecked((prev) => {
+                                                        const next = new Set(
+                                                            prev,
+                                                        );
+                                                        if (e.target.checked)
+                                                            next.delete(
+                                                                row.field,
+                                                            );
+                                                        else
+                                                            next.add(row.field);
+                                                        return next;
+                                                    })
+                                                }
+                                                className="mt-0.5"
+                                            />
+                                            <span className="min-w-0 flex-1 break-words">
+                                                <span className="font-medium text-foreground">
+                                                    {row.label}
+                                                </span>
+                                                {!row.changed &&
+                                                    row.value !== null && (
+                                                        <span className="ml-1.5">
+                                                            (sem mudança)
+                                                        </span>
+                                                    )}
+                                                <span className="block">
+                                                    Atual: {row.current}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        row.value === null
+                                                            ? "block whitespace-pre-line text-amber-600 dark:text-amber-400"
+                                                            : "block whitespace-pre-line"
+                                                    }
+                                                >
+                                                    {row.field === "notes"
+                                                        ? "Acrescentar:\n"
+                                                        : "Coletado: "}
+                                                    {row.collected}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {!diff && (
+                            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs rounded-lg border border-border p-3">
+                                <Row
+                                    label="Hostname"
+                                    value={step.resolved.hostname}
+                                />
+                                <Row
+                                    label="Sistema"
+                                    value={
+                                        step.resolved.operatingSystem.suggested
+                                            ?.name ??
+                                        `sem correspondência (${step.resolved.operatingSystem.collected})`
+                                    }
+                                    ok={
+                                        !!step.resolved.operatingSystem
+                                            .suggested
+                                    }
+                                />
+                                <Row
+                                    label="Processador"
+                                    value={
+                                        step.resolved.processor.suggested
+                                            ?.name ??
+                                        `sem correspondência (${step.resolved.processor.collected})`
+                                    }
+                                    ok={!!step.resolved.processor.suggested}
+                                    extra={`modelo ${step.resolved.processor.collected} vai para as notas`}
+                                />
+                                <Row
+                                    label="Memória"
+                                    value={
+                                        step.resolved.memory.suggested ??
+                                        `sem opção (${step.resolved.memory.collected})`
+                                    }
+                                    ok={!!step.resolved.memory.suggested}
+                                />
+                                <Row
+                                    label="Disco"
+                                    value={
+                                        step.resolved.disk.suggested?.name ??
+                                        `sem correspondência (${step.resolved.disk.collected ?? "não encontrado"})`
+                                    }
+                                    ok={!!step.resolved.disk.suggested}
+                                />
+                            </dl>
+                        )}
 
                         {step.resolved.cards.length > 0 ? (
                             <fieldset className="space-y-1.5">
@@ -327,9 +445,9 @@ export function ImportCollectionDialog({
                             </fieldset>
                         ) : null}
 
-                        {preview.warnings.length > 0 && (
+                        {(diff ?? preview).warnings.length > 0 && (
                             <ul className="space-y-1.5" aria-label="Avisos">
-                                {preview.warnings.map((w, i) => (
+                                {(diff ?? preview).warnings.map((w, i) => (
                                     <li
                                         key={i}
                                         className={
@@ -395,8 +513,14 @@ export function ImportCollectionDialog({
                         >
                             Voltar
                         </Button>
-                        <Button type="button" onClick={handleApply}>
-                            Preencher formulário
+                        <Button
+                            type="button"
+                            onClick={handleApply}
+                            disabled={!!diff && selectedCount === 0}
+                        >
+                            {diff
+                                ? `Aplicar selecionados (${selectedCount})`
+                                : "Preencher formulário"}
                         </Button>
                     </DialogFooter>
                 )}

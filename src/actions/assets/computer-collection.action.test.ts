@@ -32,7 +32,10 @@ import type { ComputerFormValues } from "@/schemas/asset-create.schema";
 import type { ComputerCollection } from "@/types/computer-collection";
 
 import { resolveComputerCollectionAction } from "./computer-collection.action";
-import { createComputerAssetAction } from "./computers.actions";
+import {
+    createComputerAssetAction,
+    updateComputerSpecsAction,
+} from "./computers.actions";
 
 beforeAll(async () => {
     server = createServer((req, res) => {
@@ -85,6 +88,28 @@ describe("createComputerAssetAction: origem da coleta", () => {
     it("sem importação, não manda o campo", async () => {
         await createComputerAssetAction(form);
         expect(JSON.parse(received.body)).not.toHaveProperty("source");
+    });
+});
+
+describe("updateComputerSpecsAction: origem da coleta", () => {
+    it('manda source: "coleta" no topo do corpo do PUT', async () => {
+        const result = await updateComputerSpecsAction(
+            "a1",
+            { memory: "16GB" },
+            { source: "coleta" },
+        );
+        expect(result.success).toBe(true);
+        expect(received.method).toBe("PUT");
+        expect(received.url).toBe("/api/assets/a1/specs/computer");
+        expect(JSON.parse(received.body)).toEqual({
+            memory: "16GB",
+            source: "coleta",
+        });
+    });
+
+    it("sem importação, não manda o campo", async () => {
+        await updateComputerSpecsAction("a1", { memory: "16GB" });
+        expect(JSON.parse(received.body)).toEqual({ memory: "16GB" });
     });
 });
 

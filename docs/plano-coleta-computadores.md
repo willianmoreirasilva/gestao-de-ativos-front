@@ -2,7 +2,7 @@
 
 Situação: **etapas 1 a 6 feitas** (seções 8 a 13). A 5 (script) foi testada em 3 Windows em
 17/12/2026 e está commitada; a 6 (front) está commitada (`7ccf0b3`) e a 6b (página de ajuda, seção 14) aguarda o ok do Willian.
-Falta a etapa 7 (quadro "Atual × Coletado" na edição).
+A etapa 7 (quadro "Atual × Coletado" na edição, seção 15) está feita e testada na branch `feat/coleta-edicao` (PR do front). As etapas 1 a 6b já estão na `main` e em produção.
 Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2 a 5 commitadas.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
 
@@ -753,3 +753,30 @@ arquivos que existem, aviso de reiniciar, sem `wmic`, verificador) e o link no d
   dos catálogos (só família, edição e `<tamanho> <tipo>`), migrations (existem 5; o
   `backend.md` é que está desatualizado). Confirmados: checagem de IP por papel
   (`verifyIpAddress`) e `public/scripts/` servindo `.ps1` e `.cmd`.
+
+## 15. Etapa 7 — "Atual × Coletado" na edição (18/12/2026, front)
+
+Branch nova `feat/coleta-edicao`, a partir da `main` depois do merge do PR #12 e do deploy
+do back. Só front: o back já aceita `source` em `PUT /api/assets/:id/specs/computer` e a rota `resolve`
+já recebe `?assetId=`.
+
+- **Onde:** botão "Importar coleta" no modal "Editar Hardware e Sistema" (`system-specs-edit-modal.tsx`).
+  O mesmo `ImportCollectionDialog` do cadastro, com a prop `edit` (`assetId` + valores atuais do formulário).
+- **Quadro:** cada campo com "Atual" e "Coletado": hostname, sistema, processador, memória, disco e MAC (este só
+  se há placa). Vem marcado **só o que mudou**; o que não mudou aparece "sem mudança" e desabilitado; o que
+  não tem correspondência no catálogo mostra o texto coletado e não pode ser aplicado. Hostname e MAC
+  são comparados sem diferenciar maiúsculas e sem diferenciar `-` e `:`.
+- **Notas:** linha à parte ("Notas (modelo da CPU e discos adicionais)"), mesma regra da etapa 6: só
+  acrescenta, não repete linha idêntica, nunca apaga. Mostra exatamente as linhas que serão acrescentadas.
+- **Aplicar:** "Aplicar selecionados (n)" só preenche o formulário do modal; nada é gravado até clicar
+  em "Salvar Especificações". Se algum campo foi aplicado, o salvamento vai com `source: "coleta"` (selo "via coleta"
+  na auditoria); se o técnico importar mas não aplicar nada, vai como edição comum.
+- **IP fora do quadro:** o IP é alterado em Conectividade (`PATCH connectivity`), não neste modal. O quadro não
+  mexe nele nem mostra avisos de IP. **Decisão do Willian (18/12): o IP fica fora do quadro e não há passo à parte para levar a coleta à edição de IP.**
+- **Comparação com o formulário, não com o banco:** o "atual" é o que está no formulário naquele momento
+  (inclui alteração ainda não salva).
+- **Testes:** `buildCollectionDiff` (nada mudou, só o que mudou, notas, sem correspondência, sem placa),
+  diálogo em modo edição (assetId enviado, marcações, aplicar selecionados), action (`source` no topo do PUT).
+  Suíte: 771 testes, typecheck ok, lint 0 erros/16 avisos antigos.
+- **Testado no navegador pelo Willian (18/12):** roteiro de 6 passos (importar, aplicar selecionados, salvar, selo "via coleta" na auditoria, importar de novo sem mudanças, CAM_OPERATOR e PRINTER_OPERATOR), tudo ok. Não testado contra o back de produção.
+
