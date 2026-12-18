@@ -1,6 +1,6 @@
 # Plano: Fase 2 — descoberta pela rede (SNMP nos switches)
 
-Situação: **desenho aprovado pelo Willian (18/12/2026); nenhum código foi escrito.** Próximo passo: etapa 0 (levantamento dos switches, a cargo do Willian e da equipe de rede).
+Situação: **desenho aprovado pelo Willian (18/12/2026); nenhum código foi escrito.** Próximo passo: etapa 0 (sondagem somente leitura da produção e switch de bancada; **nenhum switch de produção será configurado**).
 Origem: Fase 2 de `docs/plano-inventario-monitoramento.md`. Este plano segue o formato do `docs/plano-coleta-computadores.md` (etapas pequenas, um commit por etapa, parar para "ok" em cada uma).
 
 Legenda: **[CONFERIDO]** = visto no código dos dois repositórios; **[SUPOSIÇÃO]** = deduzido, depende de um switch real ou de uma biblioteca que ainda não foi testada.
@@ -52,7 +52,7 @@ Regras gerais do plano que valem aqui: credenciais SNMP cifradas como as senhas 
 5. **Número da porta × nome da interface.** O cadastro guarda `switchPort` como inteiro (1..`totalPorts`); o switch devolve `ifName` como `Gi1/0/5`, `1/1/5`, `port5`… A tradução (e as portas SFP/uplink fora de 1..N, e pilhas) **não é uniforme**: provavelmente exige uma regra por modelo ou um "deslocamento" configurável por switch. É o maior risco da divergência "porta diferente".
 6. **Impressoras e telefones não têm MAC no cadastro**, e câmeras/APs têm; a comparação por MAC cobre computadores, câmeras, APs e switches. Impressora e telefone só por IP (depende da etapa 5).
 7. **Switches não gerenciáveis** não têm SNMP e ficam de fora (só aparecem como um uplink com muitos MACs).
-8. **Alcance de rede:** o servidor (`192.168.1.192`) precisa alcançar o IP de gerência de cada switch (rede `SWITCH_MGMT`) por UDP 161, e o switch precisa liberar esse IP.
+8. **Alcance de rede:** o servidor (`192.168.1.192`) precisa alcançar o IP de gerência de cada switch (rede `SWITCH_MGMT`) por UDP 161, e a community existente precisa aceitar o IP do servidor. Se a ACL da community não o incluir, o switch não responde; liberar é decisão da equipe de rede, não deste plano.
 
 ## 4. Princípios
 
@@ -72,8 +72,13 @@ Regras gerais do plano que valem aqui: credenciais SNMP cifradas como as senhas 
 
 **Decisão do Willian (18/12/2026):** nenhuma senha SNMP é digitada e enviada pelo navegador. As **credenciais guardadas e cifradas vêm antes** do primeiro "Consultar switch". Por isso o primeiro entregável visível fica na etapa 3, depois de uma migration.
 
-**Etapa 0 — Levantamento (fora do código, do Willian e da equipe de rede; bloqueia o resto).**
-Saber quais switches existem, o que cada um suporta e liberar o SNMP (seções 6A e 8). Entrega: uma tabela no `docs/` com marca, modelo, firmware, IP, L2/L3, versão de SNMP e resultado de um `snmpwalk` de teste feito a partir do servidor.
+**Etapa 0 — Levantamento sem alterar nenhum switch de produção (do Willian e da equipe de rede; bloqueia o resto).**
+**Decisão do Willian (18/12/2026): a configuração dos switches da rede não será alterada.** A etapa 0 tem duas frentes, ambas **somente leitura** em produção:
+
+- **0a. Sondar a produção:** testar, **a partir do servidor**, se os switches já respondem SNMP com uma **community existente** (v2c ou v1), e o que cada modelo devolve. Nenhum switch é configurado.
+- **0b. Switch de bancada:** um switch de teste, **isolado da produção**, na mesma rede do computador de desenvolvimento, para desenvolver as etapas 1 a 3 e gerar as fixtures. É o **único** equipamento em que o SNMP será configurado.
+
+Entrega: a tabela do levantamento (seção 6A preenchida: modelo, firmware, se responde, versão, tabelas de MAC e de interface) e as primeiras fixtures. Detalhes e comandos na seção 8.
 
 **Etapa 1 — Cliente SNMP e parsers (back, sem rota, sem banco).**
 Biblioteca adotada, funções puras que transformam as respostas em tabelas: (porta, MACs), `ifName/ifAlias`, e testes com fixtures (BRIDGE-MIB e Q-BRIDGE-MIB; marcas diferentes assim que existirem). Precisa cobrir **SNMP v1** (sem `GETBULK`, só `GETNEXT`), v2c e v3 com **MD5/SHA e DES/AES** (a série Dell 62xx provavelmente só tem DES, seção 6A). Sem nada exposto na API.
@@ -109,7 +114,7 @@ Depois de cada etapa de back + front: teste no navegador pelo Willian, PRs em pt
 
 ## 6A. Etapa 0 — o que cada modelo provavelmente suporta
 
-Switches lembrados pelo Willian (18/12/2026), **lista incompleta**: a equipe que administra a rede fará o levantamento completo. Tudo abaixo é **provável, não confirmado**: foi deduzido de conhecimento geral dos modelos e de pesquisas na web (posts de comunidade e manuais de modelos vizinhos); **nenhum equipamento foi consultado**. A coluna "Confirmar no equipamento" é o que o `snmpwalk` de teste e o painel precisam responder.
+Switches lembrados pelo Willian (18/12/2026), **lista incompleta**: a equipe que administra a rede fará o levantamento completo. **Este plano não configura nenhum switch de produção**: o que cada modelo "provavelmente suporta" será conferido só por **leitura** (frente 0a) e pelo switch de bancada (frente 0b). Tudo abaixo é **provável, não confirmado**: foi deduzido de conhecimento geral dos modelos e de pesquisas na web (posts de comunidade e manuais de modelos vizinhos); **nenhum equipamento foi consultado**. A coluna "Confirmar no equipamento" é o que o `snmpwalk` de teste e o painel precisam responder.
 
 | Modelo | Papel provável | SNMP provável | Tabela de MACs (MIB) | L3 / ARP | Confirmar no equipamento |
 |---|---|---|---|---|---|
@@ -121,7 +126,7 @@ Switches lembrados pelo Willian (18/12/2026), **lista incompleta**: a equipe que
 
 Consequências para o desenho:
 
-- **3024/3048 em v1:** não há `GETBULK`, só `GETNEXT` (mais lento, mais pacotes); a community trafega aberta; sem v3 nem como proteger. Aceitar só com community própria (nunca `public`), restrita ao IP do servidor **se o equipamento permitir**, e com o risco registrado (decisão 9.4). Relatos de ferramentas de monitoramento (Observium) indicam que esses modelos antigos às vezes devolvem a identificação mas **não as portas**: confirmar se a `ifTable` e a tabela de MACs respondem.
+- **3024/3048 em v1:** não há `GETBULK`, só `GETNEXT` (mais lento, mais pacotes); a community trafega aberta; sem v3 nem como proteger. Aceitar só com a community de **leitura** que já existe (nunca de escrita), sem alterar o switch, e com o risco registrado (decisão 9.4). Relatos de ferramentas de monitoramento (Observium) indicam que esses modelos antigos às vezes devolvem a identificação mas **não as portas**: confirmar se a `ifTable` e a tabela de MACs respondem.
 - **6248 só com DES:** a biblioteca da etapa 1 precisa suportar SNMP v3 com DES. DES é fraco, mas ainda protege mais que v2c.
 - **HP 1910/1920:** a interface web cobre SNMP; **restringir por IP provavelmente exige o CLI (ACL)**, que nesta família vem escondido e precisa ser habilitado; confirmar no manual da versão instalada.
 - **Etapa 3 em diante** só nos switches que passarem no teste da etapa 0. Os outros ficam como "sem SNMP" na tela.
@@ -152,32 +157,66 @@ Recomendação: **começar por A** (é a que o plano geral previu e responde "o 
 - **Auditoria:** gravar alteração de credencial (`UPDATE`, só nomes de campos), revelação (`VIEW_SECRET`) e **cada consulta SNMP** (novo valor `SNMP_QUERY` do enum `AuditAction`, migration pequena; decisão 9.5).
 - **Nunca** devolver senha SNMP na resposta nem no log; mascarar erros que citem a credencial.
 - **Limite de uso:** rate limit por usuário nas rotas de consulta (a consulta é custosa e bate num equipamento de rede).
-- **SNMP v3** `authPriv` (SHA + AES) somente leitura. **v2c** só como último recurso, com community diferente de `public` e acesso restrito ao IP do servidor; a community trafega aberta na rede (decisão 9.4).
+- **SNMP v3** `authPriv` somente leitura, onde já existir. **v1/v2c** com a community de leitura que já existe (nunca de escrita); ela trafega aberta na rede (decisão 9.4). Nenhum switch de produção é reconfigurado por este plano.
 - **HTTP:** o sistema roda em HTTP desde 18/12/2026 (`docs/plano-http.md`). **Decidido pelo Willian: nenhuma senha SNMP é digitada a cada consulta** (9.6). A credencial é digitada uma vez, no cadastro (etapa 2), e a partir daí fica cifrada no servidor; esse único envio em HTTP é o mesmo risco que a senha de login já tem e precisa estar registrado e aceito.
 
-## 8. O que preciso do Willian fora do código
+## 8. O que preciso do Willian fora do código (etapa 0)
 
-1. **Levantar os switches.** O NetManager guarda marca, modelo, nº de portas e o IP de gerência. Para saber o que já está cadastrado, rodar no servidor (só leitura; **não executei**):
+**Regra:** **nenhum switch de produção é configurado** (decisão de 18/12/2026). Em produção só se lê o que já responde. SNMP só é configurado no **switch de bancada**.
+
+### 8.1 Frente 0a: sondar a produção (somente leitura)
+
+1. **Levantar os switches cadastrados.** O NetManager guarda marca, modelo, nº de portas e o IP de gerência. Rodar no servidor (só leitura; **não executei**):
    ```bash
    sudo -u postgres psql netmanager -c "SELECT a.patrimony, s.hostname, s.vendor, s.model, s.\"totalPorts\", i.address AS ip FROM \"Switch\" s JOIN \"Asset\" a ON a.id = s.id LEFT JOIN \"IpAddress\" i ON i.id = a.\"ipId\" ORDER BY i.\"addressInt\";"
    ```
-   (o nome do banco e as aspas dos identificadores estão no `schema.prisma`; ajustar se for outro). Se a lista estiver incompleta ou desatualizada, completar na mão.
-2. **Para cada switch:** marca, modelo, versão de firmware, se é **gerenciável**, se é **L2 ou L3** (quem roteia as VLANs), se aceita **SNMP v3**, e o IP de gerência.
-3. **Ativar SNMP v3 somente leitura** (usuário com autenticação e criptografia, `authPriv`: SHA e AES) e **liberar a consulta só a partir de `192.168.1.192`** (UDP 161). Onde só houver v2c: community de leitura diferente de `public`, com a mesma restrição por IP.
-4. **Credenciais:** definir um usuário/community por switch ou um padrão da organização; guardar as senhas **fora do servidor** (cofre/gerenciador), como a chave de cifra. Não colar senha em conversa nem em arquivo do repositório.
-5. **Teste manual de conectividade** a partir do servidor, antes de qualquer código (instala o `snmp`, só leitura; **não executei**):
+   (o nome do banco e as aspas dos identificadores estão no `schema.prisma`; ajustar se for outro). A lista pode estar incompleta: a equipe que administra a rede completa. Os IPs de gerência vão para um arquivo `switches.txt` (um por linha).
+2. **Pedir à equipe de rede a community de leitura que já existe** (ou o usuário v3, se houver). Cuidados:
+   - **Não adivinhar nem testar listas de communities.** Só a que a equipe informar.
+   - Confirmar com a equipe que ela é **somente leitura**. Community de **escrita** não é usada nem guardada no NetManager.
+   - Muitas communities têm uma ACL de origem. Se o IP do servidor (`192.168.1.192`) não estiver nela, o switch **não responde**, e o resultado é "bloqueado", não "sem SNMP". Incluir o IP do servidor é decisão e ação da equipe de rede; **não é feito por este plano**.
+3. **Sondar com um roteiro de leitura** (usa só `snmpget` e `snmpwalk` limitado; a community é pedida sem eco e nunca é gravada; **não executei**):
    ```bash
    sudo apt install snmp
-   # v3 (exemplo; ajuste usuário, protocolos e IP)
-   snmpwalk -v3 -l authPriv -u USUARIO -a SHA -A 'SENHA_AUTH' -x AES -X 'SENHA_PRIV' IP_DO_SWITCH 1.3.6.1.2.1.1          # sysDescr, sysName
-   snmpwalk -v3 -l authPriv -u USUARIO -a SHA -A 'SENHA_AUTH' -x AES -X 'SENHA_PRIV' IP_DO_SWITCH 1.3.6.1.2.1.17.4.3.1.2    # MACs → porta (BRIDGE-MIB)
-   snmpwalk -v3 -l authPriv -u USUARIO -a SHA -A 'SENHA_AUTH' -x AES -X 'SENHA_PRIV' IP_DO_SWITCH 1.3.6.1.2.1.31.1.1.1.1    # ifName
-   # v2c (último recurso)
-   snmpwalk -v2c -c COMMUNITY IP_DO_SWITCH 1.3.6.1.2.1.1
+   mkdir -p ~/sondagem-snmp && cd ~/sondagem-snmp
+   read -rs -p "Community de leitura: " COMM; echo
+   for ip in $(cat switches.txt); do
+     ok=0
+     for v in 2c 1; do
+       out=$(snmpget -v"$v" -c "$COMM" -t 3 -r 1 -On "$ip" 1.3.6.1.2.1.1.1.0 1.3.6.1.2.1.1.5.0 1.3.6.1.2.1.1.2.0 2>/dev/null) || continue
+       printf '%s\tv%s\tresponde\n' "$ip" "$v" >> sondagem.tsv
+       printf '%s\n' "$out" > "sysinfo-$ip.txt"   # sysDescr, sysName, sysObjectID (sem a community)
+       ok=1; break
+     done
+     [ "$ok" -eq 1 ] || printf '%s\t-\tsem resposta (bloqueado, outra community ou sem SNMP)\n' "$ip" >> sondagem.tsv
+   done
+   unset COMM; cat sondagem.tsv
    ```
-   A saída (sem senha) de um switch real vira a primeira fixture de teste. **Cuidado:** senha na linha de comando fica no histórico do shell; usar `HISTCONTROL=ignorespace` e um espaço antes do comando, ou o arquivo `~/.snmp/snmp.conf`.
-6. **Topologia:** o **gateway de cada VLAN** (roteador, firewall, switch L3 ou o servidor DHCP; o Willian vai descobrir), qual é o **servidor DHCP** e como ler as concessões, e se há stacks ou portas SFP/uplink fora da numeração normal.
-7. **Uma janela para o primeiro teste num switch de produção** (consulta de leitura; carga baixa, mas é um equipamento de rede).
+   Para um switch que respondeu, ver o que ele entrega, **um OID por vez e limitado** (troque `v` e `IP`; em v1 use `snmpwalk`, que não tem `GETBULK`):
+   ```bash
+   snmpbulkwalk -v2c -c "$COMM" -t 3 -r 1 -On IP 1.3.6.1.2.1.31.1.1.1.1  | head -n 60    # ifName (nomes das portas)
+   snmpbulkwalk -v2c -c "$COMM" -t 3 -r 1 -On IP 1.3.6.1.2.1.17.4.3.1.2  | head -n 60    # MACs → porta (BRIDGE-MIB)
+   snmpbulkwalk -v2c -c "$COMM" -t 3 -r 1 -On IP 1.3.6.1.2.1.17.7.1.2.2.1.2 | head -n 60 # MACs → porta (Q-BRIDGE-MIB)
+   snmpbulkwalk -v2c -c "$COMM" -t 3 -r 1 -On IP 1.3.6.1.2.1.4.22.1.2    | head -n 60    # ARP (só no gateway)
+   snmpbulkwalk -v2c -c "$COMM" -t 3 -r 1 -On IP 1.0.8802.1.1.2.1.4.1.1  | head -n 60    # LLDP (vizinhos)
+   ```
+   A community digitada fica só na variável do shell da sessão: nada de ler em arquivo, nada de colar no chat. Se um equipamento antigo (3024/3048) não responder a v2c, o roteiro tenta v1.
+4. **Registrar o resultado** na tabela da seção 6A (responde? qual versão? qual tabela de MAC? `ifName` completo? ARP?), **sem** a community.
+5. **Cargas:** cada consulta é pequena (um `snmpget` e um `walk` de 60 linhas por OID, `-t 3 -r 1`), em um switch por vez. Mesmo assim, avisar a equipe de rede antes de rodar, porque aparece no log deles.
+
+### 8.2 Frente 0b: switch de bancada (único em que o SNMP é configurado)
+
+- **Requisitos do switch:** gerenciável, com SNMP, **isolado da produção** (sem uplink para a rede real), com IP de gerência na **mesma rede do computador de desenvolvimento** (o back de dev precisa alcançá-lo por UDP 161), idealmente de um modelo que exista na produção (6248, HP 1910/1920, 3024/3048).
+- **Configuração:** quando o Willian disser o modelo, o plano passa os comandos de **SNMP somente leitura só para esse switch**, com community/usuário **de teste** (que não existe em produção) e, onde o equipamento permitir, restrição ao IP do computador de dev.
+- **Uso:** desenvolver e testar as etapas 1 a 3 (cliente SNMP, credencial guardada, "Consultar switch") **no ambiente de desenvolvimento**, com a credencial do switch de teste. A community de produção **não entra** no banco de desenvolvimento.
+- **Fixtures:** `snmpwalk` do switch de bancada e das sondagens de produção (0a), guardados em `src/**/fixtures/`. **Anonimizar antes de commitar:** trocar os MACs por valores fictícios (pode-se manter o prefixo/OUI para testar o fabricante), tirar nomes de máquina e qualquer texto que identifique a organização. O repositório não deve conter MAC real.
+
+### 8.3 Fora da etapa 0 (para as etapas seguintes)
+
+- **Credencial de produção no NetManager (etapa 2):** só quando o Willian disser explicitamente, com a community **de leitura** informada pela equipe de rede, cadastrada por um ADMIN no NetManager de produção, nunca em arquivo do repositório.
+- **Gateway de cada VLAN:** o **gateway de cada VLAN** (roteador, firewall, switch L3 ou o servidor DHCP; o Willian vai descobrir), qual é o **servidor DHCP** e como ler as concessões (seção 6B).
+- **Topologia:** se há stacks ou portas SFP/uplink fora da numeração normal.
+- **Janela:** consultas de produção da etapa 3 em horário de baixo uso, avisando a equipe de rede.
 
 ## 9. Decisões (Willian, 18/12/2026)
 
@@ -186,7 +225,7 @@ Recomendação: **começar por A** (é a que o plano geral previu e responde "o 
 | 9.1 | Onde roda a rotina | **Dentro do back, só sob demanda**, até a etapa 6. A periódica (etapa 7 e Fase 3) em **serviço separado** (`netmanager-worker`), decidido na etapa 7. Aprovado |
 | 9.2 | Retenção | Etapas 1 a 6 não guardam nada. Etapa 7: "visto por último" sobrescrevendo e **90 dias** de divergências, sem coleta bruta. Aprovado |
 | 9.3 | Permissões | **Só SUPERADM e ADMIN**, reaproveitando `networkDevices` (consultar = `viewSecrets`, credencial = `update`) e `reports.view` para o relatório. Sem recurso novo. Aprovado |
-| 9.4 | SNMP v2c/v1 | **Aceito** onde não houver v3, com community diferente de `public`, restrita ao IP do servidor **quando o equipamento permitir**, e risco registrado por switch (os 3024/3048 provavelmente só têm v1/v2c) |
+| 9.4 | SNMP v2c/v1 | **Aceito, com a community de leitura que já existe** (informada pela equipe de rede), **sem alterar nenhum switch de produção**. A restrição por IP, quando existe, é da equipe de rede e fora deste plano. Risco registrado por switch (v1/v2c trafegam em claro; os 3024/3048 provavelmente só têm v1/v2c). Community de **escrita** nunca é usada nem guardada. **Revisado em 18/12/2026** (antes: "community nova, restrita ao IP do servidor") |
 | 9.5 | Auditar cada consulta | **Sim**, novo valor `SNMP_QUERY` no enum `AuditAction` (migration pequena). Aprovado |
 | 9.6 | Credencial em HTTP | **Nenhuma senha SNMP digitada a cada consulta.** Credenciais cifradas **antes** do primeiro "Consultar switch" (etapa 2 antes da 3) |
 | 9.7 | "Porta diferente" | **Começar sem** essa divergência; entra por modelo na etapa 8 |
@@ -209,3 +248,4 @@ Recomendação: **começar por A** (é a que o plano geral previu e responde "o 
 
 - 2026-12-18: análise escrita (este documento), a partir do plano geral e do código atual dos dois repositórios. Nada alterado. Aguarda o ok do Willian e a etapa 0.
 - 2026-12-18: Willian aprovou o desenho e as decisões 9.1 a 9.5 e 9.7; **9.6 reordenou as etapas** (credenciais cifradas antes do primeiro "Consultar switch"). Registrados os modelos lembrados (HP 1910, HP 1920, Dell PowerConnect 6248, 3024 e 3048) com o que provavelmente suportam e o que confirmar (seção 6A), e as alternativas para MAC → IP (seção 6B).
+- 2026-12-18: **Willian não alterará a configuração dos switches de produção.** Etapa 0 reescrita: (a) sondagem somente leitura da produção com a community existente e (b) switch de bancada, único em que o SNMP será configurado, para desenvolver as etapas 1 a 3 e gerar fixtures (anonimizadas). Decisão 9.4 revisada. Os comandos para o switch de bancada saem quando o Willian disser o modelo.
