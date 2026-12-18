@@ -102,4 +102,4 @@ Já concluídos e commitados: M14, M12, M4, M13 (módulos 1 a 6), M16, M21, M22,
 4. Lint do CI bloqueante: feito (back zerado, `continue-on-error` removido dos dois `ci.yml`). Falta só ver o CI passar no GitHub após o push.
 
 **Pendências fora dessa ordem**
-- Produção: banco novo recebe só `prisma migrate deploy`; `TRUST_PROXY=true`, `HOST=127.0.0.1` e `CORS_ORIGINS` com o endereço HTTPS do proxy.
+- Produção: banco novo recebe só `prisma migrate deploy`; `TRUST_PROXY=true`, `HOST=127.0.0.1` e `CORS_ORIGINS` com o endereço do proxy. **Desde 18/12/2026 o sistema roda em HTTP** (`http://192.168.1.192`, uso interno de TI): `BETTER_AUTH_URL`, `FRONTEND_URL`, `CORS_ORIGINS` e `NEXT_PUBLIC_API_URL` usam `http://`. O 443 fica só com uma página de aviso até 18/01/2027 (`docs/plano-http.md`). Em HTTP não há `navigator.clipboard`: use `copyToClipboard` (`src/lib/clipboard.ts`).

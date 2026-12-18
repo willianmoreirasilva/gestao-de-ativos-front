@@ -213,7 +213,7 @@ Os caminhos e as linhas foram conferidos no código na data da revisão.
 - **Problema:** **[confirmado]** com `BETTER_AUTH_URL` em `https://...` (e também com `NODE_ENV=production`), o Better Auth devolve `Set-Cookie: __Secure-better-auth.session_token=...; Secure`. Com `http://` o nome é `better-auth.session_token`. O front procura sempre o nome **sem** prefixo:
   - `proxy.ts` não acha o cookie e redireciona toda rota protegida para `/login`;
   - `getServerApi` não encontra o cookie, e as leituras do servidor seguem sem sessão (401).
-- **Por que importa:** na produção prevista (proxy reverso com HTTPS) ninguém consegue entrar: o login responde 200 e o painel volta para `/login`. Nunca apareceu porque o desenvolvimento usa `http://localhost`.
+- **Por que importa:** (em 18/12/2026 a produção passou a HTTP, onde o cookie é o sem prefixo; o front continua aceitando os dois nomes) na produção prevista na época (proxy reverso com HTTPS) ninguém consegue entrar: o login responde 200 e o painel volta para `/login`. Nunca apareceu porque o desenvolvimento usa `http://localhost`.
 - **Sugestão:** um helper único (`src/lib/session-cookie.ts`) com os dois nomes possíveis (`__Secure-better-auth.session_token` e `better-auth.session_token`) que devolve o nome e o valor do que existir; `proxy.ts` e `server-api.ts` passam a usá-lo e repassam o cookie com o **nome original** (o que o back espera). Teste unitário do helper. O back não muda.
 - **Esforço:** P
 
@@ -691,6 +691,7 @@ Os caminhos e as linhas foram conferidos no código na data da revisão.
 3. **Access Points:** `getApVlanType` (`src/lib/utils.ts:71`) devolve `GENERAL_DATA` para APs que não são Ruckus, mas `assets.service.ts` só aceita `WIFI_MGMT` para `ACCESS_POINT`. É preciso confirmar se o cadastro de AP passa por essa validação (`access-point.service.ts`) e qual regra vale.
 4. **Ambiente de produção:** como o sistema será publicado (domínio, HTTPS, mesmo host para front e back)? Isso define a configuração do CORS, do cookie (`crossSubDomainCookies`) e do Swagger.
    - **Resposta (28/10/2026):** servidor Linux próprio, na rede interna da organização, sem nuvem. Front e back no mesmo servidor, atrás de um proxy reverso (Nginx ou Caddy) com HTTPS, que encaminha `/api` para o back. Back e Next escutam só em `127.0.0.1` (`HOST=127.0.0.1` no back). Como o navegador fala só com a origem do proxy, o cookie não precisa de `crossSubDomainCookies`; o `BETTER_AUTH_URL`, o CORS e o `trustedOrigins` devem usar o endereço HTTPS do proxy (ver M6). O Swagger fica desligado (`ENABLE_API_DOCS=false`).
+   - **Atualização (18/12/2026): trocado para HTTP.** Decisão do Willian (sistema interno de TI): `http://192.168.1.192`. `BETTER_AUTH_URL`, `FRONTEND_URL`, `CORS_ORIGINS` e `NEXT_PUBLIC_API_URL` passaram a `http://`; o 443 do Caddy responde só uma página de aviso (sem redirecionar) até **18/01/2027**, e `https://192.168.1.192` fica no `CORS_ORIGINS` até lá. Passo a passo, desfazer e passo H em `docs/plano-http.md`. Consequências: senha e cookie trafegam sem cifra na rede interna; cookie sem `Secure`; `navigator.clipboard` não existe (`copyToClipboard`, `src/lib/clipboard.ts`).
 
 ---
 
@@ -742,11 +743,11 @@ Os caminhos e as linhas foram conferidos no código na data da revisão.
 O que ficou para depois, reunido em um só lugar (06/11/2026). Os detalhes de cada item estão nas seções indicadas.
 
 ### Produção (antes de publicar)
-Servidor Linux próprio, front e back no mesmo host, atrás de proxy reverso com HTTPS (ver a resposta de 28/10/2026 no M6).
+Servidor Linux próprio, front e back no mesmo host, atrás de proxy reverso. **Desde 18/12/2026 em HTTP** (`http://192.168.1.192`; ver a atualização no M6 e `docs/plano-http.md`); o 443 só mostra uma página de aviso até 18/01/2027.
 - **Banco novo:** rodar só `prisma migrate deploy` (nunca `migrate dev` nem `db push`).
 - **`TRUST_PROXY=true`:** para o IP real do cliente chegar à auditoria e ao rate limit (M16).
 - **`HOST=127.0.0.1`:** back e Next escutam só em localhost; quem fica exposto é o proxy.
-- **`CORS_ORIGINS`, `BETTER_AUTH_URL` e `trustedOrigins`:** com o endereço HTTPS do proxy (M6).
+- **`CORS_ORIGINS`, `BETTER_AUTH_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL` e `trustedOrigins`:** com `http://192.168.1.192` (M6). Na transição até 18/01/2027, `CORS_ORIGINS` também lista `https://192.168.1.192`. Env do servidor em `/etc/netmanager/back.env` e `front.env`.
 - **`ENABLE_API_DOCS=false`** (padrão): `/docs`, `/reference`, `/swagger.json` e o OpenAPI do Better Auth ficam desligados.
 - **`NODE_ENV=production`** no back e no front (`next build` + `next start`).
 - **`CREDENTIALS_ENCRYPTION_KEY`:** gerada para produção, **diferente** da de desenvolvimento, e guardada **fora do servidor** (cofre ou gerenciador de segredos). Se for perdida, as senhas de AP cifradas não podem ser recuperadas.
