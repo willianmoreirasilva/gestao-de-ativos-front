@@ -691,10 +691,13 @@ importação: o campo fica sem sugestão e o técnico escolhe (ou o item é cada
   "powershell não é reconhecido" (baixar o `.cmd` atual), janela que fecha/arquivo não achado, JSON
   inválido, IP em uso, MAC/hostname já cadastrado (editar o existente; sem permissão para ver qual),
   sem placa de rede, itens sem correspondência.
-- **Padrão de nomes da organização:** reservado. `ORGANIZATION_HOSTNAME_PATTERN` em
-  `src/lib/computer-hostname.ts` é `null` e a página mostra "ainda não definido"; quando o Willian
-  definir, basta preencher a constante (a página passa a mostrá-lo; o verificador ainda só aplica
-  as regras do Windows, não o padrão).
+- **Padrão de nomes da organização (decisão do Willian, 18/12/2026):** `SETOR-IDENTIFICACAO`, máximo
+  de 15 caracteres, maiúsculas, letras, números e hífen. Exemplos: `DI-PCWILL`, `SECEAD-BALCAO01`,
+  `SEC-MARIA`, `FINEAD-ANA`. `ORGANIZATION_HOSTNAME_PATTERN` e `ORGANIZATION_HOSTNAME_EXAMPLES`
+  (`src/lib/computer-hostname.ts`) alimentam a página de ajuda. O verificador de nome ganhou
+  `checkOrganizationPattern`: **só avisa** (maiúsculas, falta do hífen, mais de um hífen), sem bloquear,
+  porque o Windows aceita outros nomes e máquinas antigas (`DESKTOP-XXXX`) seguem válidas; o comando
+  `Rename-Computer` continua sendo mostrado para nome válido no Windows.
 - **Link:** o diálogo "Importar coleta" ganhou "Passo a passo completo e solução de problemas"
   (abre em outra aba, para não perder o formulário).
 
@@ -737,6 +740,7 @@ arquivos que existem, aviso de reiniciar, sem `wmic`, verificador) e o link no d
 ## Histórico
 
 - 2026-12-18: **Fase 1 concluída.** Etapa 7 mergeada (front #13), deploy feito e testada em produção. PRs: back #14 (rota `resolve`, `source` na auditoria); front #12 (script, importar coleta, página de ajuda, etapas 1 a 6b); front #13 (quadro "Atual × Coletado", etapa 7).
+- 2026-12-18: padrão de nomes `SETOR-IDENTIFICACAO` definido e aplicado na página de ajuda e no verificador (aviso, não bloqueio).
 - 2026-12-16: análise escrita (código de uso único + envio direto, com reserva em arquivo).
 - 2026-12-16: respostas do Willian: sem certificado nos computadores, scripts liberados só
   no levantamento, sem campos novos, técnico cadastra no próprio computador. Plano trocado

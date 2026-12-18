@@ -46,7 +46,19 @@ describe("página de ajuda: Coleta de computador", () => {
         render(<ComputerCollectionHelpPage />);
         expect(screen.getByText(/Reinicie antes de coletar/)).toBeTruthy();
         expect(screen.getByText(/até 15 caracteres/)).toBeTruthy();
-        expect(screen.getByText(/ainda não definido/)).toBeTruthy();
+        expect(screen.queryByText(/ainda não definido/)).toBeNull();
+    });
+
+    it("mostra o padrão SETOR-IDENTIFICACAO com os exemplos", () => {
+        const { container } = render(<ComputerCollectionHelpPage />);
+        expect(container.textContent).toContain("SETOR-IDENTIFICACAO");
+        for (const ex of [
+            "DI-PCWILL",
+            "SECEAD-BALCAO01",
+            "SEC-MARIA",
+            "FINEAD-ANA",
+        ])
+            expect(container.textContent).toContain(ex);
     });
 
     it("não manda usar wmic", () => {
@@ -67,5 +79,18 @@ describe("página de ajuda: Coleta de computador", () => {
         expect(
             screen.getByText('Rename-Computer -NewName "TI-0042" -Restart'),
         ).toBeTruthy();
+    });
+});
+
+describe("verificador de nome: padrão da organização", () => {
+    it("nome válido no Windows mas fora do padrão só avisa (o comando continua)", () => {
+        render(<ComputerCollectionHelpPage />);
+        const input = screen.getByLabelText("Conferir o nome novo");
+        fireEvent.change(input, { target: { value: "pcwill" } });
+        expect(screen.getByText(/Falta o hífen/)).toBeTruthy();
+        expect(screen.getByText(/Use maiúsculas: PCWILL/)).toBeTruthy();
+        expect(screen.getByText(/Rename-Computer/)).toBeTruthy();
+        fireEvent.change(input, { target: { value: "DI-PCWILL" } });
+        expect(screen.getByText(/Está no padrão da organização/)).toBeTruthy();
     });
 });
