@@ -1,9 +1,8 @@
 # Plano: Fase 1 — script de coleta para computadores
 
-Situação: **etapas 1 a 6 feitas** (seções 8 a 13). A 5 (script) foi testada em 3 Windows em
-17/12/2026 e está commitada; a 6 (front) está commitada (`7ccf0b3`) e a 6b (página de ajuda, seção 14) aguarda o ok do Willian.
-A etapa 7 (quadro "Atual × Coletado" na edição, seção 15) está feita e testada na branch `feat/coleta-edicao` (PR do front). As etapas 1 a 6b já estão na `main` e em produção.
-Branches `feat/coleta-computadores` nos dois repositórios. Etapas 2 a 5 commitadas.
+Situação: **CONCLUÍDO em 18/12/2026** (etapas 1 a 7, em produção). PRs: back #14; front #12 (etapas 1 a 6b) e #13 (etapa 7).
+
+Etapas 1 a 6b entraram pelo PR #12 do front e pelo #14 do back; a etapa 7, pelo #13 do front.
 Origem: Fase 1 de `docs/plano-inventario-monitoramento.md`.
 
 Legenda: **[SUPOSIÇÃO]** = deduzido dos documentos, ainda não conferido. **[CONFIRMADO]** e
@@ -734,12 +733,13 @@ arquivos que existem, aviso de reiniciar, sem `wmic`, verificador) e o link no d
 
 ## Pendências fora deste plano
 
-- **HTTP × HTTPS:** o Willian cogita passar para HTTP. Hoje o contexto registra "manter
-  HTTPS". Decidir antes de mudar: em HTTP, senhas de login e o cookie de sessão trafegam
-  abertos na rede interna.
+- **HTTP × HTTPS:** decidido pelo Willian em 18/12/2026: o sistema passa para HTTP (uso interno de TI).
+  A análise e a ordem de troca estão em `docs/plano-http.md`; a coleta não depende de HTTPS (o script não
+  tem URL do servidor).
 
 ## Histórico
 
+- 2026-12-18: **Fase 1 concluída.** Etapa 7 mergeada (front #13), deploy feito e testada em produção. PRs: back #14 (rota `resolve`, `source` na auditoria); front #12 (script, importar coleta, página de ajuda, etapas 1 a 6b); front #13 (quadro "Atual × Coletado", etapa 7).
 - 2026-12-18: padrão de nomes `SETOR-IDENTIFICACAO` definido e aplicado na página de ajuda e no verificador (aviso, não bloqueio).
 - 2026-12-16: análise escrita (código de uso único + envio direto, com reserva em arquivo).
 - 2026-12-16: respostas do Willian: sem certificado nos computadores, scripts liberados só
