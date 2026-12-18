@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
     HOSTNAME_MAX_LENGTH,
+    ORGANIZATION_HOSTNAME_EXAMPLES,
     ORGANIZATION_HOSTNAME_PATTERN,
 } from "@/lib/computer-hostname";
 
@@ -102,10 +103,24 @@ export default function ComputerCollectionHelpPage() {
                     <li>não pode ser só números.</li>
                 </ul>
                 {ORGANIZATION_HOSTNAME_PATTERN ? (
-                    <p>
-                        Padrão de nomes da organização:{" "}
-                        <code>{ORGANIZATION_HOSTNAME_PATTERN}</code>
-                    </p>
+                    <div>
+                        <p>
+                            Padrão de nomes da organização:{" "}
+                            <code>{ORGANIZATION_HOSTNAME_PATTERN}</code>, em
+                            maiúsculas e com um hífen entre o setor e a
+                            identificação (por exemplo, a pessoa ou o local).
+                        </p>
+                        <p>
+                            Exemplos:{" "}
+                            {ORGANIZATION_HOSTNAME_EXAMPLES.map((ex, i) => (
+                                <span key={ex}>
+                                    {i > 0 && ", "}
+                                    <code>{ex}</code>
+                                </span>
+                            ))}
+                            .
+                        </p>
+                    </div>
                 ) : (
                     <p className="rounded-md border border-dashed border-border px-2 py-1.5 text-xs text-muted-foreground">
                         Padrão de nomes da organização: ainda não definido.
