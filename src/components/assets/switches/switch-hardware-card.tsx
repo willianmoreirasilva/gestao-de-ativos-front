@@ -18,6 +18,7 @@ import { updateSwitchAction } from "@/actions/switches";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 
 interface SwitchHardwareCardProps {
     assetId: string;
@@ -49,9 +50,12 @@ export function SwitchHardwareCard({
     const [mac, setMac] = useState(switchData.mac || "");
     const [notes, setNotes] = useState(switchData.notes || "");
 
-    const handleCopyMac = (macAddress: string) => {
+    const handleCopyMac = async (macAddress: string) => {
         if (!macAddress) return;
-        navigator.clipboard.writeText(macAddress);
+        if (!(await copyToClipboard(macAddress))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopiedMac(true);
         toast.success(`MAC ${macAddress} copiado!`, {
             position: "bottom-right",

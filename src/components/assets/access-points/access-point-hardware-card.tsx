@@ -27,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 
 interface AccessPointHardwareCardProps {
     assetId: string;
@@ -108,9 +109,12 @@ export function AccessPointHardwareCard({
     );
     const [notes, setNotes] = useState(apData.notes || "");
 
-    const handleCopyMac = (macAddress: string) => {
+    const handleCopyMac = async (macAddress: string) => {
         if (!macAddress) return;
-        navigator.clipboard.writeText(macAddress);
+        if (!(await copyToClipboard(macAddress))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopiedMac(true);
         toast.success(`MAC ${macAddress} copiado!`, {
             position: "bottom-right",

@@ -20,6 +20,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 import type { ComputerDetails, OptionItem } from "@/types/assets";
 
 import { AssetNotesCard } from "../assets-notes-card";
@@ -139,10 +140,15 @@ export function ComputerHardwareCard({ assetId, computer, options }: Props) {
                                 <TooltipTrigger asChild>
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            navigator.clipboard.writeText(
-                                                computer.anydesk!,
-                                            );
+                                        onClick={async () => {
+                                            if (
+                                                !(await copyToClipboard(
+                                                    computer.anydesk!,
+                                                ))
+                                            ) {
+                                                toast.error(COPY_ERROR_MESSAGE);
+                                                return;
+                                            }
                                             toast.success(
                                                 `AnyDesk ${computer.anydesk} copiado!`,
                                             );

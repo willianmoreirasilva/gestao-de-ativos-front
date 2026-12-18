@@ -17,6 +17,7 @@ import { updatePrinterSpecsAction } from "@/actions/assets/printers.actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 
 interface PrinterHardwareCardProps {
     assetId: string;
@@ -42,9 +43,12 @@ export function PrinterHardwareCard({
     const [code, setCode] = useState(printer.code || "");
     const [notes, setNotes] = useState(printer.notes || "");
 
-    const handleCopyCode = (text: string) => {
+    const handleCopyCode = async (text: string) => {
         if (!text) return;
-        navigator.clipboard.writeText(text);
+        if (!(await copyToClipboard(text))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopied(true);
         toast.success(`Código ${text} copiado!`, { position: "bottom-right" });
         setTimeout(() => setCopied(false), 2000);

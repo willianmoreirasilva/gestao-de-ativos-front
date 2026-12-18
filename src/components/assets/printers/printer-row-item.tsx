@@ -24,6 +24,7 @@ import {
     TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "@/components/users/confirm-delete-dialog";
+import { COPY_ERROR_MESSAGE, copyToClipboard } from "@/lib/clipboard";
 import { AssetItem } from "@/types/assets";
 
 interface PrinterRowItemProps {
@@ -39,8 +40,11 @@ export function PrinterRowItem({ asset }: PrinterRowItemProps) {
     const identifier =
         asset.printer?.model || asset.patrimony || "Impressora sem nome";
 
-    const handleCopyCode = (code: string) => {
-        navigator.clipboard.writeText(code);
+    const handleCopyCode = async (code: string) => {
+        if (!(await copyToClipboard(code))) {
+            toast.error(COPY_ERROR_MESSAGE);
+            return;
+        }
         setCopied(true);
         toast.success(`Código ${code} copiado!`, {
             position: "bottom-right",
